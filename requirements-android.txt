@@ -1,0 +1,17 @@
+# Android/Termux requirements for Jarvis
+# Install with: pip install -r requirements-android.txt
+
+# Core dependencies
+requests>=2.31.0
+aiohttp>=3.9.0
+
+# Development dependencies (optional)
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+ruff>=0.1.0
+mypy>=1.5.0
+
+# Note: The following are NOT needed on Android/Termux:
+# - scipy, scikit-learn (incompatible with Termux Python 3.13+)
+# - pyaudio (use termux-api for audio instead)
+# - porcupine/pvporcupine (requires compilation, use lightweight wake_word.py instead)

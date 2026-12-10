@@ -29,7 +29,6 @@ def test_setup_passphrase_success(temp_phrase_file, monkeypatch):
     inputs = iter(["my secret phrase", "my secret phrase"])
     monkeypatch.setattr("getpass.getpass", lambda _: next(inputs))
 
-    from security.auth import setup_passphrase
 
     result = setup_passphrase()
     assert result is True
@@ -40,7 +39,6 @@ def test_setup_passphrase_mismatch(temp_phrase_file, monkeypatch):
     inputs = iter(["phrase one", "phrase two"])
     monkeypatch.setattr("getpass.getpass", lambda _: next(inputs))
 
-    from security.auth import setup_passphrase
 
     result = setup_passphrase()
     assert result is False
@@ -50,7 +48,6 @@ def test_setup_passphrase_too_short(temp_phrase_file, monkeypatch):
     inputs = iter(["short", "short"])
     monkeypatch.setattr("getpass.getpass", lambda _: next(inputs))
 
-    from security.auth import setup_passphrase
 
     result = setup_passphrase()
     assert result is False
@@ -60,7 +57,7 @@ def test_verify_passphrase_correct(temp_phrase_file, monkeypatch):
     inputs = iter(["correct phrase here", "correct phrase here"])
     monkeypatch.setattr("getpass.getpass", lambda _: next(inputs))
 
-    from security.auth import setup_passphrase, verify_passphrase
+    from security.auth import verify_passphrase
 
     setup_passphrase()
 
@@ -71,7 +68,7 @@ def test_verify_passphrase_incorrect(temp_phrase_file, monkeypatch):
     inputs = iter(["correct phrase here", "correct phrase here"])
     monkeypatch.setattr("getpass.getpass", lambda _: next(inputs))
 
-    from security.auth import setup_passphrase, verify_passphrase
+    from security.auth import verify_passphrase
 
     setup_passphrase()
 
@@ -87,7 +84,6 @@ def test_verify_passphrase_no_file(monkeypatch):
 
 
 def test_pbkdf2_iterations():
-    from security.auth import setup_passphrase
     import hashlib
 
     phrase = "test phrase for hashing"

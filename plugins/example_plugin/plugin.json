@@ -1,0 +1,9 @@
+{
+    "name": "example_plugin",
+    "version": "1.0.0",
+    "description": "Weather and time utilities plugin",
+    "author": "Jarvis Team",
+    "dependencies": [],
+    "permissions": ["guest"],
+    "entry_point": "register"
+}

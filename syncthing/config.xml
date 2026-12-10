@@ -1,0 +1,135 @@
+<configuration version="37">
+    <folder id="jarvis-memory" label="Jarvis Memory" path="/data/data/com.termux/files/home/jarvis_sync/memory" type="sendreceive">
+        <filesystemType>basic</filesystemType>
+        <device id="{{PRIMARY_DEVICE_ID}}"></device>
+        <device id="{{SECONDARY_DEVICE_ID}}"></device>
+        <minDiskFree unit="%">1</minDiskFree>
+        <versioning>
+            <cleanoutDays>30</cleanoutDays>
+        </versioning>
+        <copiers>0</copiers>
+        <pullers>0</pullers>
+        <hashers>0</hashers>
+        <order>random</order>
+        <ignorePerms>false</ignorePerms>
+        <scanProgressIntervalS>10</scanProgressIntervalS>
+        <pullerPauseS>30</pullerPauseS>
+        <maxConflicts>10</maxConflicts>
+        <disableTempIndexes>false</disableTempIndexes>
+        <fsWatcherEnabled>true</fsWatcherEnabled>
+        <fsWatcherDelayS>10</fsWatcherDelayS>
+        <ignoreDelete>false</ignoreDelete>
+    </folder>
+    <folder id="jarvis-config" label="Jarvis Config" path="/data/data/com.termux/files/home/jarvis_sync/config" type="sendreceive">
+        <filesystemType>basic</filesystemType>
+        <device id="{{PRIMARY_DEVICE_ID}}"></device>
+        <device id="{{SECONDARY_DEVICE_ID}}"></device>
+        <minDiskFree unit="%">1</minDiskFree>
+        <versioning>
+            <cleanoutDays>7</cleanoutDays>
+        </versioning>
+        <copiers>0</copiers>
+        <pullers>0</pullers>
+        <hashers>0</hashers>
+        <order>random</order>
+        <ignorePerms>false</ignorePerms>
+        <scanProgressIntervalS>10</scanProgressIntervalS>
+        <pullerPauseS>30</pullerPauseS>
+        <maxConflicts>10</maxConflicts>
+        <disableTempIndexes>false</disableTempIndexes>
+        <fsWatcherEnabled>true</fsWatcherEnabled>
+        <fsWatcherDelayS>10</fsWatcherDelayS>
+        <ignoreDelete>false</ignoreDelete>
+    </folder>
+    <folder id="jarvis-security" label="Jarvis Security" path="/data/data/com.termux/files/home/jarvis_sync/security" type="sendreceive">
+        <filesystemType>basic</filesystemType>
+        <device id="{{PRIMARY_DEVICE_ID}}"></device>
+        <device id="{{SECONDARY_DEVICE_ID}}"></device>
+        <minDiskFree unit="%">1</minDiskFree>
+        <versioning>
+            <cleanoutDays>7</cleanoutDays>
+        </versioning>
+        <copiers>0</copiers>
+        <pullers>0</pullers>
+        <hashers>0</hashers>
+        <order>random</order>
+        <ignorePerms>false</ignorePerms>
+        <scanProgressIntervalS>10</scanProgressIntervalS>
+        <pullerPauseS>30</pullerPauseS>
+        <maxConflicts>5</maxConflicts>
+        <disableTempIndexes>false</disableTempIndexes>
+        <fsWatcherEnabled>true</fsWatcherEnabled>
+        <fsWatcherDelayS>10</fsWatcherDelayS>
+        <ignoreDelete>false</ignoreDelete>
+    </folder>
+    <device id="{{PRIMARY_DEVICE_ID}}" name="jarvis-primary" compression="metadata" introducer="false" skipIntroductionRemovals="false" introducedBy="">
+        <address>dynamic</address>
+        <paused>false</paused>
+        <autoAcceptFolders>false</autoAcceptFolders>
+        <maxSendKbps>0</maxSendKbps>
+        <maxRecvKbps>0</maxRecvKbps>
+        <ignoredFolders></ignoredFolders>
+    </device>
+    <device id="{{SECONDARY_DEVICE_ID}}" name="jarvis-secondary" compression="metadata" introducer="false" skipIntroductionRemovals="false" introducedBy="">
+        <address>dynamic</address>
+        <paused>false</paused>
+        <autoAcceptFolders>false</autoAcceptFolders>
+        <maxSendKbps>0</maxSendKbps>
+        <maxRecvKbps>0</maxRecvKbps>
+        <ignoredFolders></ignoredFolders>
+    </device>
+    <gui enabled="true" tls="true" debugging="false">
+        <address>127.0.0.1:8384</address>
+        <apikey>{{API_KEY}}</apikey>
+        <theme>default</theme>
+    </gui>
+    <ldap></ldap>
+    <options>
+        <listenAddress>default</listenAddress>
+        <globalAnnounceEnabled>true</globalAnnounceEnabled>
+        <localAnnounceEnabled>true</localAnnounceEnabled>
+        <localAnnouncePort>21027</localAnnouncePort>
+        <localAnnounceMCAddr>[ff12::8384]:21027</localAnnounceMCAddr>
+        <maxSendKbps>0</maxSendKbps>
+        <maxRecvKbps>0</maxRecvKbps>
+        <reconnectionIntervalS>60</reconnectionIntervalS>
+        <relaysEnabled>true</relaysEnabled>
+        <relayReconnectIntervalM>10</relayReconnectIntervalM>
+        <startBrowser>false</startBrowser>
+        <natEnabled>true</natEnabled>
+        <natLeaseMinutes>60</natLeaseMinutes>
+        <natRenewalMinutes>30</natRenewalMinutes>
+        <natTraversal>true</natTraversal>
+        <urAccepted>-1</urAccepted>
+        <urSeen>0</urSeen>
+        <urUniqueID></urUniqueID>
+        <urURL></urURL>
+        <urPostpone></urPostpone>
+        <urPostponedUntil></urPostponedUntil>
+        <autoUpgradeIntervalH>0</autoUpgradeIntervalH>
+        <upgradeToPreReleases>false</upgradeToPreReleases>
+        <keepTemporariesH>24</keepTemporariesH>
+        <cacheIgnoredFiles>false</cacheIgnoredFiles>
+        <progressUpdateIntervalS>5</progressUpdateIntervalS>
+        <limitBandwidthInLan>false</limitBandwidthInLan>
+        <minHomeDiskFree unit="%">1</minHomeDiskFree>
+        <releasesURL></releasesURL>
+        <overwriteRemoteDeviceNamesOnConnect>false</overwriteRemoteDeviceNamesOnConnect>
+        <tempIndexMinBlocks>10</tempIndexMinBlocks>
+        <unackedNotificationIDs></unackedNotificationIDs>
+        <trafficClass>0</trafficClass>
+        <defaultFolderPath></defaultFolderPath>
+        <setLowPriority>true</setLowPriority>
+        <maxFolderConcurrency>0</maxFolderConcurrency>
+        <maxConcurrentIncomingRequestKiB>0</maxConcurrentIncomingRequestKiB>
+        <deviceTimeoutIdle>5m0s</deviceTimeoutIdle>
+        <deviceTimeoutPing>2m0s</deviceTimeoutPing>
+    </options>
+    <ignorePatterns>
+        <pattern>*.tmp</pattern>
+        <pattern>*.log</pattern>
+        <pattern>__pycache__</pattern>
+        <pattern>*.pyc</pattern>
+        <pattern>.git</pattern>
+    </ignorePatterns>
+</configuration>

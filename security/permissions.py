@@ -1,15 +1,16 @@
-ROLES = {
-    "OWNER": "owner",
-    "GUEST": "guest"
-}
+ROLES = {"OWNER": "owner", "GUEST": "guest"}
 
 GUEST_PERMISSIONS = {
     "chat",
     "time",
     "status",
     "help",
-    "remember"
+    "remember",
+    "memory",
+    "tool",
+    "tools",
 }
+
 
 def check_permission(role, action):
     role = role.lower()

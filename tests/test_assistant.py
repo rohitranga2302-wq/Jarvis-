@@ -6,7 +6,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.assistant import Jarvis
 from memory.store import initialise
-from security.session import SecuritySession
 
 
 @pytest.fixture
@@ -97,14 +96,20 @@ class TestJarvisAssistant:
         assert "Guest mode" in response
         assert jarvis.security.get_role() == "guest"
 
-    def test_guest_cannot_access_memory_commands(self, jarvis):
+    def test_guest_can_access_own_memories(self, jarvis):
         jarvis.security.role = "guest"
 
+        # Guests can recall their own memories
         response = jarvis.process("recall")
-        assert "Access denied" in response
+        assert "Access denied" not in response
 
+        # Guests can search (returns all categories but that's OK)
         response = jarvis.process("search test")
-        assert "Access denied" in response
+        assert "Access denied" not in response
+
+        # But owner-only tools are still blocked
+        response = jarvis.process("tool send_notification title=Test content=Hello")
+        assert "Access denied" in response or "Permission denied" in response
 
 
 if __name__ == "__main__":

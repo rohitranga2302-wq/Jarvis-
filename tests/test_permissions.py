@@ -19,7 +19,8 @@ class TestPermissions:
         for perm in GUEST_PERMISSIONS:
             assert check_permission(ROLES["GUEST"], perm) is True
 
-        assert check_permission(ROLES["GUEST"], "memory") is False
+        # Guests can access memory (their own category)
+        assert check_permission(ROLES["GUEST"], "memory") is True
         assert check_permission(ROLES["GUEST"], "shutdown") is False
         assert check_permission(ROLES["GUEST"], "delete") is False
 
@@ -28,13 +29,24 @@ class TestPermissions:
         assert check_permission("OWNER", "chat") is True
         assert check_permission("guest", "REMEMBER") is True
         assert check_permission("GUEST", "remember") is True
+        assert check_permission("guest", "MEMORY") is True
+        assert check_permission("GUEST", "memory") is True
 
     def test_unknown_role_denied(self):
         assert check_permission("unknown", "chat") is False
         assert check_permission("", "chat") is False
 
     def test_guest_permissions_set(self):
-        expected = {"chat", "time", "status", "help", "remember"}
+        expected = {
+            "chat",
+            "time",
+            "status",
+            "help",
+            "remember",
+            "memory",
+            "tool",
+            "tools",
+        }
         assert GUEST_PERMISSIONS == expected
 
 
