@@ -1,0 +1,15 @@
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
+*.phrase
+owner.phrase
+__pycache__/
+*.pyc
+.venv/
+venv/
+models/
+downloads/
+*.gguf
+*.onnx
