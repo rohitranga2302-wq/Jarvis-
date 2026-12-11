@@ -13,3 +13,14 @@ models/
 downloads/
 *.gguf
 *.onnx
+
+# Deployment artifacts
+jarvis_sync/
+jarvis_logs/
+*.pids
+*.log
+tailscale.state
+tailscale.sock
+config.xml
+.device_id
+.api_key
