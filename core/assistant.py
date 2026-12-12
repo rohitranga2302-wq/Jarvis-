@@ -364,6 +364,12 @@ class Jarvis:
 
         return "\n".join(lines)
 
+    def get_memory_stats(self):
+        """Get memory statistics for API status."""
+        from memory.store import get_memory_stats
+
+        return get_memory_stats()
+
 
 if __name__ == "__main__":
     jarvis = Jarvis()

@@ -61,6 +61,126 @@
             background: #f44336;
         }
 
+        .auth-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 1rem;
+            font-size: 0.75rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #333;
+        }
+
+        .auth-status.authenticated {
+            background: rgba(76, 175, 80, 0.2);
+            border-color: #4caf50;
+            color: #4caf50;
+        }
+
+        .auth-status.guest {
+            background: rgba(255, 152, 0, 0.2);
+            border-color: #ff9800;
+            color: #ff9800;
+        }
+
+        .auth-btn {
+            padding: 0.35rem 0.75rem;
+            background: linear-gradient(135deg, #7c4dff, #00d4ff);
+            border: none;
+            border-radius: 1rem;
+            color: white;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .auth-btn:hover {
+            opacity: 0.9;
+        }
+
+        .auth-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .auth-modal.open {
+            display: flex;
+        }
+
+        .auth-modal-content {
+            background: #16213e;
+            padding: 2rem;
+            border-radius: 1rem;
+            border: 1px solid #333;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        .auth-modal h3 {
+            margin-bottom: 1rem;
+            color: #00d4ff;
+        }
+
+        .auth-modal input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #333;
+            border-radius: 0.5rem;
+            color: #e8e8e8;
+            font-size: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .auth-modal input:focus {
+            outline: none;
+            border-color: #00d4ff;
+        }
+
+        .auth-modal .btn-row {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .auth-modal .btn-row button {
+            flex: 1;
+            padding: 0.75rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        .auth-modal .btn-primary {
+            background: linear-gradient(135deg, #7c4dff, #00d4ff);
+            color: white;
+        }
+
+        .auth-modal .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #888;
+        }
+
+        .auth-error {
+            color: #f44336;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+            display: none;
+        }
+
+        .auth-error.show {
+            display: block;
+        }
+
         main {
             flex: 1;
             display: flex;
@@ -375,6 +495,8 @@
         let currentMode = 'NORMAL';
         let ws = null;
         let isStreaming = false;
+        let authToken = localStorage.getItem('jarvis_auth_token') || null;
+        let userRole = localStorage.getItem('jarvis_user_role') || 'guest';
 
         // DOM Elements
         const chatContainer = document.getElementById('chatContainer');
@@ -386,18 +508,30 @@
         const toolsPanel = document.getElementById('toolsPanel');
         const toolsList = document.getElementById('toolsList');
         const modeBtns = document.querySelectorAll('.mode-btn');
+        const authModal = document.createElement('div');
+        const authStatus = document.createElement('div');
 
         // Initialize
         async function init() {
+            setupAuthUI();
+            await checkAuthStatus();
             await checkHealth();
             await loadTools();
             connectWebSocket();
             setupEventListeners();
         }
 
+        function getAuthHeaders() {
+            const headers = { 'Content-Type': 'application/json' };
+            if (authToken) {
+                headers['Authorization'] = `Bearer ${authToken}`;
+            }
+            return headers;
+        }
+
         async function checkHealth() {
             try {
-                const res = await fetch(`${API_BASE}/health`);
+                const res = await fetch(`${API_BASE}/health`, { headers: getAuthHeaders() });
                 if (res.ok) {
                     statusDot.classList.remove('disconnected');
                     statusText.textContent = 'Connected';
@@ -412,7 +546,7 @@
 
         async function loadTools() {
             try {
-                const res = await fetch(`${API_BASE}/tools`);
+                const res = await fetch(`${API_BASE}/tools`, { headers: getAuthHeaders() });
                 const data = await res.json();
                 toolsList.innerHTML = data.tools.map(tool => `
                     <div class="tool-item" data-tool="${tool.name}">
@@ -426,7 +560,8 @@
         }
 
         function connectWebSocket() {
-            ws = new WebSocket(WS_URL);
+            const wsUrl = authToken ? `${WS_URL}?token=${encodeURIComponent(authToken)}` : WS_URL;
+            ws = new WebSocket(wsUrl);
             ws.onopen = () => {
                 statusDot.classList.remove('disconnected');
                 statusText.textContent = 'Connected (WS)';
@@ -483,6 +618,124 @@
             });
         }
 
+        function setupAuthUI() {
+            // Auth status element in header
+            authStatus.className = 'auth-status guest';
+            authStatus.innerHTML = '<span>Guest</span>';
+            document.querySelector('.status-bar').appendChild(authStatus);
+
+            // Auth modal
+            authModal.className = 'auth-modal';
+            authModal.innerHTML = `
+                <div class="auth-modal-content">
+                    <h3>Owner Login</h3>
+                    <div class="auth-error" id="authError"></div>
+                    <input type="password" id="passphraseInput" placeholder="Enter passphrase" autocomplete="current-password">
+                    <div class="btn-row">
+                        <button class="btn-primary" id="loginBtn">Login</button>
+                        <button class="btn-secondary" id="cancelBtn">Cancel</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(authModal);
+
+            const loginBtn = document.getElementById('loginBtn');
+            const cancelBtn = document.getElementById('cancelBtn');
+            const passphraseInput = document.getElementById('passphraseInput');
+            const authError = document.getElementById('authError');
+
+            loginBtn.addEventListener('click', handleLogin);
+            cancelBtn.addEventListener('click', () => authModal.classList.remove('open'));
+            passphraseInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') handleLogin();
+            });
+
+            // Click outside to close
+            authModal.addEventListener('click', (e) => {
+                if (e.target === authModal) authModal.classList.remove('open');
+            });
+
+            // Auth status click to open modal (if guest)
+            authStatus.addEventListener('click', () => {
+                if (userRole === 'guest') authModal.classList.add('open');
+            });
+        }
+
+        async function checkAuthStatus() {
+            try {
+                const res = await fetch(`${API_BASE}/auth/status`, { headers: getAuthHeaders() });
+                const data = await res.json();
+                if (res.ok && data.authenticated) {
+                    userRole = data.role;
+                    authToken = data.token || authToken;
+                    updateAuthUI();
+                } else {
+                    // Token invalid/expired
+                    logout();
+                }
+            } catch (e) {
+                // Offline or error - keep guest
+                userRole = 'guest';
+                authToken = null;
+                updateAuthUI();
+            }
+        }
+
+        async function handleLogin() {
+            const passphraseInput = document.getElementById('passphraseInput');
+            const authError = document.getElementById('authError');
+            const passphrase = passphraseInput.value.trim();
+            if (!passphrase) return;
+
+            try {
+                const res = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ passphrase })
+                });
+                const data = await res.json();
+                if (res.ok && data.token) {
+                    authToken = data.token;
+                    userRole = data.role || 'owner';
+                    localStorage.setItem('jarvis_auth_token', authToken);
+                    localStorage.setItem('jarvis_user_role', userRole);
+                    authModal.classList.remove('open');
+                    passphraseInput.value = '';
+                    authError.classList.remove('show');
+                    updateAuthUI();
+                    // Reconnect WebSocket with new token
+                    if (ws) ws.close();
+                    connectWebSocket();
+                    // Reload tools (may have owner-only tools)
+                    await loadTools();
+                } else {
+                    authError.textContent = data.detail || 'Login failed';
+                    authError.classList.add('show');
+                }
+            } catch (e) {
+                authError.textContent = 'Connection error';
+                authError.classList.add('show');
+            }
+        }
+
+        function logout() {
+            authToken = null;
+            userRole = 'guest';
+            localStorage.removeItem('jarvis_auth_token');
+            localStorage.removeItem('jarvis_user_role');
+            updateAuthUI();
+            if (ws) ws.close();
+            connectWebSocket();
+            loadTools();
+        }
+
+        function updateAuthUI() {
+            authStatus.className = 'auth-status ' + (userRole === 'owner' ? 'authenticated' : 'guest');
+            authStatus.innerHTML = userRole === 'owner'
+                ? '<span>Owner</span><button class="auth-btn" onclick="logout()">Logout</button>'
+                : '<span>Guest</span>';
+        }
+
         async function sendMessage() {
             const message = inputField.value.trim();
             if (!message || isStreaming) return;
@@ -502,7 +755,7 @@
                 // Fallback to REST API with streaming
                 const res = await fetch(`${API_BASE}/chat/stream`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: getAuthHeaders(),
                     body: JSON.stringify({ message, mode: currentMode, include_reasoning: true })
                 });
 

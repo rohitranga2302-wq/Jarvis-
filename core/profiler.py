@@ -6,7 +6,7 @@ Performance profiling and metrics for Jarvis.
 import time
 import threading
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Optional
 from collections import defaultdict
 from contextlib import contextmanager
 from config import DEFAULT_CONFIG
@@ -123,7 +123,7 @@ class Profiler:
 
 
 # Global profiler instance
-_profiler: Profiler | None = None
+_profiler: Optional[Profiler] = None
 
 
 def get_profiler() -> Profiler:

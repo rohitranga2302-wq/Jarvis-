@@ -6,7 +6,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Optional
 from tools.base import tool, ToolResult, Permission, ToolParameter
 
 
@@ -17,10 +17,10 @@ class Reminder:
     id: str
     message: str
     trigger_time: datetime
-    recurring: str | None = None  # "daily", "weekly", "monthly"
+    recurring: Optional[str] = None  # "daily", "weekly", "monthly"
     created_at: datetime = field(default_factory=datetime.now)
     active: bool = True
-    last_triggered: datetime | None = None
+    last_triggered: Optional[datetime] = None
 
 
 class ReminderManager:
@@ -30,7 +30,7 @@ class ReminderManager:
         self.reminders: dict[str, Reminder] = {}
         self._lock = threading.Lock()
         self._running = False
-        self._thread: threading.Thread | None = None
+        self._thread: threading.Optional[Thread] = None
 
     def start(self):
         """Start the reminder background thread."""
@@ -99,8 +99,8 @@ class ReminderManager:
         self,
         message: str,
         trigger_time: datetime,
-        recurring: str | None = None,
-        reminder_id: str | None = None,
+        recurring: Optional[str] = None,
+        reminder_id: Optional[str] = None,
     ) -> str:
         """Add a new reminder."""
         import uuid
@@ -124,7 +124,7 @@ class ReminderManager:
                 return True
         return False
 
-    def get_reminder(self, reminder_id: str) -> Reminder | None:
+    def get_reminder(self, reminder_id: str) -> Optional[Reminder]:
         """Get a reminder by ID."""
         with self._lock:
             return self.reminders.get(reminder_id)
@@ -152,7 +152,7 @@ _reminder_manager.start()
 
 
 # Helper functions for parsing time expressions
-def parse_time_expression(expr: str) -> datetime | None:
+def parse_time_expression(expr: str) -> Optional[datetime]:
     """Parse natural language time expressions."""
     expr = expr.lower().strip()
     now = datetime.now()

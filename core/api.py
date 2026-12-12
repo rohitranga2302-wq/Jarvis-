@@ -4,6 +4,8 @@ REST API server for Jarvis using aiohttp.
 
 import asyncio
 import json
+import hashlib
+import hmac
 from typing import Dict, Any, Optional
 from aiohttp import web
 from aiohttp.web import Request, Response, WebSocketResponse
@@ -20,6 +22,8 @@ from core.profiler import get_profiler
 from config import DEFAULT_CONFIG
 from tools import registry, Permission
 from security.session import SecuritySession
+from security.auth import verify_passphrase
+from security.permissions import ROLES, check_permission
 
 
 class JarvisAPI:
@@ -30,38 +34,105 @@ class JarvisAPI:
         self.host = host
         self.port = port
         self.app = web.Application()
+        self._auth_sessions: Dict[str, str] = {}  # token -> role
+        self._failed_attempts: Dict[str, int] = {}  # IP -> count
         self._setup_routes()
         self._setup_middleware()
 
     def _setup_middleware(self):
-        """Add CORS and logging middleware."""
+        """Add CORS, auth, and rate limiting middleware."""
 
         @web.middleware
         async def cors_middleware(request: Request, handler):
+            # Restrict CORS to localhost for security
+            origin = request.headers.get("Origin", "")
+            allowed_origins = [
+                "http://127.0.0.1:8080",
+                "http://localhost:8080",
+                "http://127.0.0.1:3000",
+            ]
+            cors_origin = (
+                origin if origin in allowed_origins else "http://127.0.0.1:8080"
+            )
+
             if request.method == "OPTIONS":
                 return Response(
                     status=200,
                     headers={
-                        "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Origin": cors_origin,
                         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
                         "Access-Control-Allow-Headers": "Content-Type, Authorization",
+                        "Access-Control-Allow-Credentials": "true",
                     },
                 )
             response = await handler(request)
-            response.headers["Access-Control-Allow-Origin"] = "*"
+            response.headers["Access-Control-Allow-Origin"] = cors_origin
             response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
             response.headers["Access-Control-Allow-Headers"] = (
                 "Content-Type, Authorization"
             )
+            response.headers["Access-Control-Allow-Credentials"] = "true"
             return response
 
+        @web.middleware
+        async def auth_middleware(request: Request, handler):
+            # Skip auth for health check and static files
+            if request.path in ["/health", "/ui"] or request.path.startswith("/ui/"):
+                return await handler(request)
+
+            # Extract auth token from header
+            auth_header = request.headers.get("Authorization", "")
+            role = "guest"
+            token = None
+
+            if auth_header.startswith("Bearer "):
+                token = auth_header[7:]
+                role = self._auth_sessions.get(token, "guest")
+            elif auth_header.startswith("Basic "):
+                # Support basic auth with passphrase
+                import base64
+
+                try:
+                    credentials = base64.b64decode(auth_header[6:]).decode("utf-8")
+                    if ":" in credentials:
+                        _, passphrase = credentials.split(":", 1)
+                        if verify_passphrase(passphrase):
+                            role = "owner"
+                except Exception:
+                    pass
+
+            # Check rate limiting for auth attempts
+            client_ip = request.remote or "unknown"
+            if (
+                client_ip in self._failed_attempts
+                and self._failed_attempts[client_ip] >= DEFAULT_CONFIG.max_auth_attempts
+            ):
+                return web.json_response(
+                    {
+                        "error": "Too many failed authentication attempts. Try again later."
+                    },
+                    status=429,
+                )
+
+            # Attach role to request
+            request["user_role"] = role
+            request["auth_token"] = token
+
+            return await handler(request)
+
         self.app.middlewares.append(cors_middleware)
+        self.app.middlewares.append(auth_middleware)
 
     def _setup_routes(self):
         """Setup API routes."""
         # Health check
         self.app.router.add_get("/health", self.health_check)
         self.app.router.add_get("/status", self.get_status)
+
+        # Auth endpoints
+        self.app.router.add_post("/auth/login", self.auth_login)
+        self.app.router.add_post("/auth/logout", self.auth_logout)
+        self.app.router.add_get("/auth/status", self.auth_status)
 
         # Chat endpoints
         self.app.router.add_post("/chat", self.chat)
@@ -99,13 +170,78 @@ class JarvisAPI:
         """Health check endpoint."""
         return web.json_response({"status": "ok", "service": "jarvis-api"})
 
+    async def auth_login(self, request: Request) -> Response:
+        """Authenticate with passphrase and get Bearer token."""
+        try:
+            data = await request.json()
+            passphrase = data.get("passphrase", "")
+
+            if not passphrase:
+                return web.json_response({"error": "Passphrase required"}, status=400)
+
+            client_ip = request.remote or "unknown"
+            failed = self._failed_attempts.get(client_ip, 0)
+
+            if verify_passphrase(passphrase):
+                # Generate token
+                import secrets
+
+                token = secrets.token_urlsafe(32)
+                self._auth_sessions[token] = ROLES["OWNER"]
+                # Reset failed attempts on success
+                if client_ip in self._failed_attempts:
+                    del self._failed_attempts[client_ip]
+                return web.json_response(
+                    {
+                        "success": True,
+                        "token": token,
+                        "role": ROLES["OWNER"],
+                        "message": "Owner mode activated",
+                    }
+                )
+            else:
+                # Increment failed attempts
+                self._failed_attempts[client_ip] = failed + 1
+                remaining = DEFAULT_CONFIG.max_auth_attempts - (failed + 1)
+                if remaining <= 0:
+                    return web.json_response(
+                        {
+                            "error": "Too many failed attempts. Access temporarily blocked."
+                        },
+                        status=429,
+                    )
+                return web.json_response(
+                    {"error": "Invalid passphrase", "attempts_remaining": remaining},
+                    status=401,
+                )
+        except json.JSONDecodeError:
+            return web.json_response({"error": "Invalid JSON"}, status=400)
+        except Exception as e:
+            return web.json_response({"error": str(e)}, status=500)
+
+    async def auth_logout(self, request: Request) -> Response:
+        """Invalidate auth token."""
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+            self._auth_sessions.pop(token, None)
+        return web.json_response({"success": True, "message": "Logged out"})
+
+    async def auth_status(self, request: Request) -> Response:
+        """Get current auth status."""
+        role = request.get("user_role", "guest")
+        return web.json_response(
+            {"authenticated": role == ROLES["OWNER"], "role": role}
+        )
+
     async def get_status(self, request: Request) -> Response:
         """Get Jarvis status."""
         profiler = get_profiler()
+        role = request.get("user_role", "guest")
         return web.json_response(
             {
-                "mode": self.jarvis.mode,
-                "session_role": self.jarvis.session.role.value,
+                "mode": getattr(self.jarvis, "mode", "normal"),
+                "session_role": role,
                 "memory_stats": self.jarvis.get_memory_stats(),
                 "profiler_enabled": profiler.enabled,
                 "tools_count": len(registry.list_tools()),
@@ -123,8 +259,14 @@ class JarvisAPI:
             if mode:
                 self.jarvis.mode = mode
 
+            # Set the security role for this request
+            role = request.get("user_role", "guest")
+            self.jarvis.security.role = role
+
             response = await self.jarvis.process_async(message)
-            return web.json_response({"response": response, "mode": self.jarvis.mode})
+            return web.json_response(
+                {"response": response, "mode": getattr(self.jarvis, "mode", "normal")}
+            )
         except json.JSONDecodeError:
             return web.json_response({"error": "Invalid JSON"}, status=400)
         except Exception as e:
@@ -140,6 +282,10 @@ class JarvisAPI:
 
             if mode:
                 self.jarvis.mode = mode
+
+            # Set the security role for this request
+            role = request.get("user_role", "guest")
+            self.jarvis.security.role = role
 
             response = web.StreamResponse(
                 status=200,
@@ -184,7 +330,7 @@ class JarvisAPI:
 
             from memory.store import remember
 
-            remember(content, category=category, importance=importance)
+            remember(category, content, importance)
             return web.json_response({"success": True, "message": "Memory added"})
         except Exception as e:
             return web.json_response({"error": str(e)}, status=500)
@@ -198,13 +344,19 @@ class JarvisAPI:
         return web.json_response({"category": category, "memories": memories})
 
     async def delete_memory(self, request: Request) -> Response:
-        """Delete a memory."""
+        """Delete a memory (owner only)."""
+        role = request.get("user_role", "guest")
+        if role != ROLES["OWNER"]:
+            return web.json_response(
+                {"error": "Owner authentication required"}, status=403
+            )
+
         try:
             from memory.store import forget_memory
 
-            category = request.match_info["category"]
-            key = request.match_info["key"]
-            forget_memory(key, category=category)
+            # The key in URL is actually the content to delete
+            content = request.match_info["key"]
+            forget_memory(content)
             return web.json_response({"success": True, "message": "Memory deleted"})
         except Exception as e:
             return web.json_response({"error": str(e)}, status=500)
@@ -232,16 +384,22 @@ class JarvisAPI:
         return web.json_response({"tools": tools})
 
     async def execute_tool(self, request: Request) -> Response:
-        """Execute a tool."""
+        """Execute a tool with proper permission check."""
         try:
             tool_name = request.match_info["name"]
             data = await request.json()
             kwargs = data.get("params", {})
 
-            # Determine permission from auth header (simplified)
-            permission = Permission.OWNER  # In production, extract from auth
+            # Get permission from authenticated role
+            role = request.get("user_role", "guest")
+            permission = (
+                Permission.OWNER if role == ROLES["OWNER"] else Permission.GUEST
+            )
+
             result = registry.execute(tool_name, permission, **kwargs)
             return web.json_response(result.to_dict())
+        except json.JSONDecodeError:
+            return web.json_response({"error": "Invalid JSON"}, status=400)
         except Exception as e:
             return web.json_response({"error": str(e)}, status=500)
 
@@ -261,7 +419,13 @@ class JarvisAPI:
         return web.json_response(config_dict)
 
     async def update_config(self, request: Request) -> Response:
-        """Update configuration (limited fields)."""
+        """Update configuration (limited fields, owner only)."""
+        role = request.get("user_role", "guest")
+        if role != ROLES["OWNER"]:
+            return web.json_response(
+                {"error": "Owner authentication required"}, status=403
+            )
+
         try:
             data = await request.json()
             # Only allow updating certain fields at runtime
@@ -279,9 +443,14 @@ class JarvisAPI:
         return web.json_response(profiler.get_stats())
 
     async def reset_profile(self, request: Request) -> Response:
-        """Reset profiling statistics."""
+        """Reset profiling statistics (owner only)."""
+        role = request.get("user_role", "guest")
+        if role != ROLES["OWNER"]:
+            return web.json_response(
+                {"error": "Owner authentication required"}, status=403
+            )
         profiler = get_profiler()
-        profiler.reset()
+        profiler.clear()
         return web.json_response({"success": True, "message": "Profiler reset"})
 
     async def get_cache_stats(self, request: Request) -> Response:
@@ -299,7 +468,12 @@ class JarvisAPI:
         )
 
     async def invalidate_cache(self, request: Request) -> Response:
-        """Invalidate all caches."""
+        """Invalidate all caches (owner only)."""
+        role = request.get("user_role", "guest")
+        if role != ROLES["OWNER"]:
+            return web.json_response(
+                {"error": "Owner authentication required"}, status=403
+            )
         invalidate_all_caches()
         return web.json_response({"success": True, "message": "All caches invalidated"})
 
@@ -308,12 +482,17 @@ class JarvisAPI:
         ws = WebSocketResponse()
         await ws.prepare(request)
 
+        # Get role from auth middleware
+        role = request.get("user_role", "guest")
+
         async for msg in ws:
             if msg.type == web.WSMsgType.TEXT:
                 try:
                     data = json.loads(msg.data)
                     if data.get("type") == "chat":
                         message = data.get("message", "")
+                        # Set security role for this request
+                        self.jarvis.security.role = role
                         response = await self.jarvis.process_async(message)
                         await ws.send_json({"type": "response", "content": response})
                     elif data.get("type") == "ping":

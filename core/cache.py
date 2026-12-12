@@ -131,9 +131,9 @@ class Cache:
 
 
 # Global cache instances
-_ai_cache: Cache | None = None
-_memory_cache: Cache | None = None
-_tool_cache: Cache | None = None
+_ai_cache: Optional[Cache] = None
+_memory_cache: Optional[Cache] = None
+_tool_cache: Optional[Cache] = None
 
 
 def get_ai_cache() -> Cache:

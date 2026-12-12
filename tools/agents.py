@@ -5,7 +5,7 @@ Context-aware agent framework for specialized task handling.
 import asyncio
 import json
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Optional
 from tools.base import tool, ToolResult, Permission, ToolParameter, ToolRegistry
 from core.brain import ask_ai_async
 from config import DEFAULT_CONFIG
@@ -41,7 +41,7 @@ class AgentRegistry:
 
     def __init__(self):
         self._agents: dict[str, Agent] = {}
-        self._default_agent: Agent | None = None
+        self._default_agent: Optional[Agent] = None
 
     def register(self, agent: Agent) -> None:
         """Register an agent."""
@@ -51,7 +51,7 @@ class AgentRegistry:
         """Unregister an agent."""
         self._agents.pop(name, None)
 
-    def get(self, name: str) -> Agent | None:
+    def get(self, name: str) -> Optional[Agent]:
         """Get an agent by name."""
         return self._agents.get(name)
 
@@ -59,7 +59,7 @@ class AgentRegistry:
         """List all registered agents."""
         return list(self._agents.values())
 
-    def find_best_agent(self, user_input: str) -> Agent | None:
+    def find_best_agent(self, user_input: str) -> Optional[Agent]:
         """Find the best agent for the given input based on keywords."""
         input_lower = user_input.lower()
         best_match = None

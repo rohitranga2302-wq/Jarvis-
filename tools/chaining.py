@@ -5,7 +5,7 @@ Multi-step tool execution engine for complex workflows.
 import asyncio
 import json
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Optional
 from tools.base import (
     ToolRegistry,
     ToolResult,
@@ -23,8 +23,8 @@ class ChainStep:
 
     tool_name: str
     params: dict = field(default_factory=dict)
-    output_var: str | None = None  # Store result in context for later steps
-    condition: str | None = None  # Optional condition to skip step
+    output_var: Optional[str] = None  # Store result in context for later steps
+    condition: Optional[str] = None  # Optional condition to skip step
 
 
 @dataclass
@@ -34,7 +34,7 @@ class ChainResult:
     success: bool
     results: list[ToolResult] = field(default_factory=list)
     context: dict = field(default_factory=dict)
-    error: str | None = None
+    error: Optional[str] = None
     completed_steps: int = 0
 
 
@@ -50,9 +50,9 @@ class ToolChain:
     def add_step(
         self,
         tool_name: str,
-        params: dict | None = None,
-        output_var: str | None = None,
-        condition: str | None = None,
+        params: Optional[dict] = None,
+        output_var: Optional[str] = None,
+        condition: Optional[str] = None,
     ) -> "ToolChain":
         """Add a step to the chain."""
         self.steps.append(

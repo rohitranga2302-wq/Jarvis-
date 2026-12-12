@@ -9,6 +9,7 @@ from aiohttp.test_utils import AioHTTPTestCase, unittest_run_loop
 
 from core.api import JarvisAPI
 from core.assistant import Jarvis
+from security.auth import verify_passphrase
 
 
 class TestJarvisAPI(AioHTTPTestCase):
@@ -21,9 +22,21 @@ class TestJarvisAPI(AioHTTPTestCase):
         self.jarvis.session = MagicMock()
         self.jarvis.session.role.value = "owner"
         self.jarvis.get_memory_stats = MagicMock(return_value={"total": 10})
+        # Add security mock for chat endpoint
+        self.jarvis.security = MagicMock()
+        self.jarvis.security.role = "owner"
 
         self.api = JarvisAPI(self.jarvis, host="127.0.0.1", port=0)
+        # Create auth token for tests
+        import secrets
+
+        self.test_token = secrets.token_urlsafe(32)
+        self.api._auth_sessions[self.test_token] = "owner"
         return self.api.app
+
+    def _auth_headers(self):
+        """Return headers with Bearer token for Owner auth."""
+        return {"Authorization": f"Bearer {self.test_token}"}
 
     @unittest_run_loop
     async def test_health_check(self):
@@ -50,7 +63,10 @@ class TestJarvisAPI(AioHTTPTestCase):
         self.jarvis.process_async = AsyncMock(return_value="Test response")
 
         resp = await self.client.request(
-            "POST", "/chat", json={"message": "Hello", "mode": "NORMAL"}
+            "POST",
+            "/chat",
+            json={"message": "Hello", "mode": "NORMAL"},
+            headers=self._auth_headers(),
         )
         assert resp.status == 200
         data = await resp.json()
@@ -124,7 +140,9 @@ class TestJarvisAPI(AioHTTPTestCase):
     async def test_invalidate_cache(self):
         """Test invalidate cache endpoint."""
         with patch("core.api.invalidate_all_caches") as mock_invalidate:
-            resp = await self.client.request("POST", "/cache/invalidate")
+            resp = await self.client.request(
+                "POST", "/cache/invalidate", headers=self._auth_headers()
+            )
             assert resp.status == 200
             data = await resp.json()
             assert data["success"] is True

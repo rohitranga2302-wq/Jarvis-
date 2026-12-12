@@ -7,6 +7,7 @@ Main entry point with CLI, voice, wake-word, and API modes.
 import argparse
 import sys
 import os
+import signal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -65,28 +66,42 @@ def run_wake_word_mode(jarvis: Jarvis, config: Config):
 
 async def run_api_mode(jarvis: Jarvis, config: Config):
     """Run REST API server mode."""
-    from core.api import create_api_server
+    from core.api import JarvisAPI
 
     host = getattr(config, "api_host", "0.0.0.0")
     port = getattr(config, "api_port", 8080)
 
     print(f"JARVIS API MODE: ONLINE")
     print(f"Server: http://{host}:{port}")
-    print(f"Web UI: http://{host}:{port}/")
+    print(f"Web UI: http://{host}:{port}/ui")
     print("Press Ctrl+C to stop\n")
 
-    api = await create_api_server(jarvis, host, port)
+    api = JarvisAPI(jarvis, host, port)
+    runner = await api.start()
+
+    # Set up signal handlers for graceful shutdown
+    shutdown_event = asyncio.Event()
+
+    def signal_handler():
+        print("\nShutdown signal received...")
+        shutdown_event.set()
+
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, signal_handler)
+        except NotImplementedError:
+            # Windows doesn't support add_signal_handler
+            pass
 
     try:
-        while jarvis.running:
-            import asyncio
-
-            await asyncio.sleep(1)
+        await shutdown_event.wait()
     except KeyboardInterrupt:
         print("\nJarvis stopped.")
     finally:
-        # Note: API server cleanup would need runner reference
-        pass
+        print("Shutting down API server...")
+        await api.stop(runner)
+        print("Shutdown complete.")
 
 
 def main():

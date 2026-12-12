@@ -3,6 +3,7 @@ MacroDroid integration tools for Android automation.
 """
 
 import subprocess
+from typing import Optional
 from tools.base import tool, ToolResult, Permission, ToolParameter
 
 
@@ -21,7 +22,7 @@ from tools.base import tool, ToolResult, Permission, ToolParameter
         ),
     ],
 )
-def macrodroid_trigger(macro_name: str, variables: dict | None = None) -> ToolResult:
+def macrodroid_trigger(macro_name: str, variables: Optional[dict] = None) -> ToolResult:
     """Trigger a MacroDroid macro via intent."""
     if variables is None:
         variables = {}
