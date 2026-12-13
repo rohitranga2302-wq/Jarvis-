@@ -40,7 +40,7 @@ class TestJarvisAPI(AioHTTPTestCase):
 
     @unittest_run_loop
     async def test_health_check(self):
-        """Test health check endpoint."""
+        """Test health check endpoint (public)."""
         resp = await self.client.request("GET", "/health")
         assert resp.status == 200
         data = await resp.json()
@@ -48,9 +48,40 @@ class TestJarvisAPI(AioHTTPTestCase):
         assert data["service"] == "jarvis-api"
 
     @unittest_run_loop
+    async def test_auth_required_for_chat(self):
+        """Test that /chat requires authentication."""
+        resp = await self.client.request("POST", "/chat", json={"message": "Hello"})
+        assert resp.status == 401
+        data = await resp.json()
+        assert "Authentication required" in data["error"]
+
+    @unittest_run_loop
+    async def test_auth_required_for_tools(self):
+        """Test that /tools requires authentication."""
+        resp = await self.client.request("GET", "/tools")
+        assert resp.status == 401
+        data = await resp.json()
+        assert "Authentication required" in data["error"]
+
+    @unittest_run_loop
+    async def test_auth_required_for_memory(self):
+        """Test that /memory requires authentication."""
+        resp = await self.client.request("GET", "/memory")
+        assert resp.status == 401
+        data = await resp.json()
+        assert "Authentication required" in data["error"]
+
+    @unittest_run_loop
+    async def test_auth_required_for_ws(self):
+        """Test that /ws requires authentication."""
+        resp = await self.client.request("GET", "/ws")
+        # WebSocket upgrade will fail with 401
+        assert resp.status == 401
+
+    @unittest_run_loop
     async def test_get_status(self):
         """Test status endpoint."""
-        resp = await self.client.request("GET", "/status")
+        resp = await self.client.request("GET", "/status", headers=self._auth_headers())
         assert resp.status == 200
         data = await resp.json()
         assert "mode" in data
@@ -87,7 +118,9 @@ class TestJarvisAPI(AioHTTPTestCase):
         mock_tool.parameters = []
 
         with patch("core.api.registry.list_tools", return_value=[mock_tool]):
-            resp = await self.client.request("GET", "/tools")
+            resp = await self.client.request(
+                "GET", "/tools", headers=self._auth_headers()
+            )
             assert resp.status == 200
             data = await resp.json()
             assert len(data["tools"]) == 1
@@ -101,7 +134,10 @@ class TestJarvisAPI(AioHTTPTestCase):
         mock_result = ToolResult(success=True, result={"output": "test"})
         with patch("core.api.registry.execute", return_value=mock_result):
             resp = await self.client.request(
-                "POST", "/tools/test_tool", json={"params": {"arg": "value"}}
+                "POST",
+                "/tools/test_tool",
+                json={"params": {"arg": "value"}},
+                headers=self._auth_headers(),
             )
             assert resp.status == 200
             data = await resp.json()
@@ -111,7 +147,7 @@ class TestJarvisAPI(AioHTTPTestCase):
     @unittest_run_loop
     async def test_get_config(self):
         """Test get config endpoint."""
-        resp = await self.client.request("GET", "/config")
+        resp = await self.client.request("GET", "/config", headers=self._auth_headers())
         assert resp.status == 200
         data = await resp.json()
         assert "ollama_host" in data
@@ -129,7 +165,9 @@ class TestJarvisAPI(AioHTTPTestCase):
             mock_mem.return_value.get_stats.return_value = {"hits": 5}
             mock_tool.return_value.get_stats.return_value = {"hits": 3}
 
-            resp = await self.client.request("GET", "/cache/stats")
+            resp = await self.client.request(
+                "GET", "/cache/stats", headers=self._auth_headers()
+            )
             assert resp.status == 200
             data = await resp.json()
             assert "ai_cache" in data
@@ -137,23 +175,13 @@ class TestJarvisAPI(AioHTTPTestCase):
             assert "tool_cache" in data
 
     @unittest_run_loop
-    async def test_invalidate_cache(self):
-        """Test invalidate cache endpoint."""
-        with patch("core.api.invalidate_all_caches") as mock_invalidate:
-            resp = await self.client.request(
-                "POST", "/cache/invalidate", headers=self._auth_headers()
-            )
-            assert resp.status == 200
-            data = await resp.json()
-            assert data["success"] is True
-            mock_invalidate.assert_called_once()
-
-    @unittest_run_loop
     async def test_get_profile(self):
         """Test profile endpoint."""
         with patch("core.api.get_profiler") as mock_profiler:
             mock_profiler.return_value.get_stats.return_value = {"calls": 100}
-            resp = await self.client.request("GET", "/profile")
+            resp = await self.client.request(
+                "GET", "/profile", headers=self._auth_headers()
+            )
             assert resp.status == 200
             data = await resp.json()
             assert "calls" in data

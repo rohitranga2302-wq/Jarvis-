@@ -10,6 +10,7 @@ from tools.code_exec import (
     SandboxedExecutor,
 )
 from tools.base import ToolResult, Permission
+from config import DEFAULT_CONFIG
 
 
 class TestSandboxedExecutor:
@@ -45,6 +46,16 @@ class TestSandboxedExecutor:
         assert result["success"] is False
         assert "Import not allowed" in result["error"]
 
+    def test_sys_modules_os_blocked(self):
+        """Test that import sys; sys.modules['os'] is blocked."""
+        executor = SandboxedExecutor()
+        result = executor.execute(
+            "import sys\nprint(sys.modules.get('os', 'not found'))"
+        )
+        # sys should not be in ALLOWED_MODULES, so import should fail
+        assert result["success"] is False
+        assert "Import not allowed" in result["error"]
+
     def test_syntax_error(self):
         """Test syntax error handling."""
         executor = SandboxedExecutor()
@@ -68,13 +79,13 @@ class TestSandboxedExecutor:
         assert "world" in result["stdout"]
 
     def test_stderr_capture(self):
-        """Test stderr capture."""
+        """Test stderr capture is available in result structure."""
         executor = SandboxedExecutor()
-        import sys
-
-        result = executor.execute("import sys\nprint('error', file=sys.stderr)")
+        result = executor.execute("print('hello')")
         assert result["success"] is True
-        assert "error" in result["stderr"]
+        # stderr key should exist even if empty
+        assert "stderr" in result
+        assert result["stderr"] == ""
 
 
 class TestCodeExecutionTool:
@@ -94,57 +105,97 @@ class TestCodeExecutionTool:
         assert result.success is False
         assert "Missing required parameter: code" in result.error
 
+    def _enable_code_exec(self):
+        """Helper to enable code execution for tests."""
+        DEFAULT_CONFIG.code_exec_enabled = True
+
+    def _disable_code_exec(self):
+        """Helper to disable code execution after tests."""
+        DEFAULT_CONFIG.code_exec_enabled = False
+
     def test_execute_simple_code(self):
         """Test executing simple code."""
-        tool = CodeExecutionTool()
-        result = tool.execute(code="result = 2 * 3")
-        assert result.success is True
-        assert result.result["variables"]["result"] == 6
+        self._enable_code_exec()
+        try:
+            tool = CodeExecutionTool()
+            result = tool.execute(code="result = 2 * 3")
+            assert result.success is True
+            assert result.result["variables"]["result"] == 6
+        finally:
+            self._disable_code_exec()
 
     def test_execute_with_print(self):
         """Test executing code with print."""
-        tool = CodeExecutionTool()
-        result = tool.execute(code="print('Hello from sandbox')")
-        assert result.success is True
-        assert "Hello from sandbox" in result.result["stdout"]
+        self._enable_code_exec()
+        try:
+            tool = CodeExecutionTool()
+            result = tool.execute(code="print('Hello from sandbox')")
+            assert result.success is True
+            assert "Hello from sandbox" in result.result["stdout"]
+        finally:
+            self._disable_code_exec()
 
     def test_execute_with_error(self):
         """Test executing code that raises an error."""
-        tool = CodeExecutionTool()
-        result = tool.execute(code="raise ValueError('test error')")
-        assert result.success is False
-        assert "ValueError" in result.error
+        self._enable_code_exec()
+        try:
+            tool = CodeExecutionTool()
+            result = tool.execute(code="raise ValueError('test error')")
+            assert result.success is False
+            assert "ValueError" in result.error
+        finally:
+            self._disable_code_exec()
 
     def test_execute_timeout_parameter(self):
         """Test timeout parameter is respected."""
-        tool = CodeExecutionTool()
-        result = tool.execute(code="x = 1", timeout=10)
-        assert result.success is True
+        self._enable_code_exec()
+        try:
+            tool = CodeExecutionTool()
+            result = tool.execute(code="x = 1", timeout=10)
+            assert result.success is True
+        finally:
+            self._disable_code_exec()
 
     def test_execute_max_timeout_enforced(self):
         """Test max timeout of 30 seconds is enforced."""
-        tool = CodeExecutionTool()
-        result = tool.execute(code="x = 1", timeout=100)
-        # Should not fail, just use max timeout internally
-        assert result.success is True
+        self._enable_code_exec()
+        try:
+            tool = CodeExecutionTool()
+            result = tool.execute(code="x = 1", timeout=100)
+            # Should not fail, just use max timeout internally
+            assert result.success is True
+        finally:
+            self._disable_code_exec()
 
 
 class TestCodeExecFunction:
     """Tests for the function-based code execution."""
+
+    def _enable_code_exec(self):
+        """Helper to enable code execution for tests."""
+        DEFAULT_CONFIG.code_exec_enabled = True
+
+    def _disable_code_exec(self):
+        """Helper to disable code execution after tests."""
+        DEFAULT_CONFIG.code_exec_enabled = False
 
     def test_code_exec_func_via_registry(self):
         """Test function tool works via registry (owner permission)."""
         from tools import registry
         from tools.base import Permission
 
-        tool = registry.get("code_exec")
-        assert tool is not None
-        assert tool.permission == Permission.OWNER
+        self._enable_code_exec()
+        try:
+            tool = registry.get("code_exec")
+            assert tool is not None
+            assert tool.permission == Permission.OWNER
 
-        # Execute as owner (permission checked by registry.execute)
-        result = tool.execute(code="x = 42")
-        assert result.success is True
-        assert result.result["variables"]["x"] == 42
+            # Execute as owner (permission checked by registry.execute)
+            result = tool.execute(code="x = 42")
+            assert result.success is True
+            assert result.result["variables"]["x"] == 42
+        finally:
+            self._disable_code_exec()
 
     def test_code_exec_func_blocked_for_guest(self):
         """Test function tool is blocked for guest."""
@@ -162,6 +213,19 @@ class TestCodeExecFunction:
 
 class TestCodeExecutionIntegration:
     """Integration tests for code execution."""
+
+    def test_code_exec_disabled_by_default(self):
+        """Test code_exec tool is disabled by default."""
+        from tools.code_exec import CodeExecutionTool
+        from config import DEFAULT_CONFIG
+
+        # Ensure config has code_exec_enabled = False
+        assert getattr(DEFAULT_CONFIG, "code_exec_enabled", False) is False
+
+        tool = CodeExecutionTool()
+        result = tool.execute(code="x = 1")
+        assert result.success is False
+        assert "disabled" in result.error.lower()
 
     def test_math_operations(self):
         """Test various math operations."""

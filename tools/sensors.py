@@ -323,10 +323,10 @@ class SMSTool(Tool):
 
 
 class CalendarTool(Tool):
-    """Access Android calendar via Termux:API."""
+    """Access Android calendar via content provider (Termux:API doesn't have calendar command)."""
 
     name = "calendar"
-    description = "Read Android calendar events via Termux:API."
+    description = "Read Android calendar events via content provider."
     permission = Permission.OWNER  # Calendar is sensitive
 
     def __init__(self):
@@ -363,24 +363,56 @@ class CalendarTool(Tool):
             days = kwargs.get("days", 7)
             limit = kwargs.get("limit", 50)
 
+            # Use content query to access calendar provider
+            # CalendarContract.Events content URI
+            base_cmd = [
+                "content",
+                "query",
+                "--uri",
+                "content://com.android.calendar/events",
+            ]
+
             if action == "list":
-                result = run_termux_cmd(["termux-calendar-list"])
+                cmd = base_cmd + [
+                    "--projection",
+                    "title,dtstart,dtend,description,eventLocation",
+                ]
             elif action == "today":
-                result = run_termux_cmd(
-                    ["termux-calendar-list", "--start", "today", "--end", "today"]
+                from datetime import datetime, timedelta
+
+                today_start = int(
+                    datetime.now()
+                    .replace(hour=0, minute=0, second=0, microsecond=0)
+                    .timestamp()
+                    * 1000
                 )
+                today_end = int(
+                    (datetime.now() + timedelta(days=1))
+                    .replace(hour=0, minute=0, second=0, microsecond=0)
+                    .timestamp()
+                    * 1000
+                )
+                cmd = base_cmd + [
+                    "--projection",
+                    "title,dtstart,dtend,description,eventLocation",
+                    "--where",
+                    f"dtstart >= {today_start} AND dtstart < {today_end}",
+                ]
             elif action == "upcoming":
-                result = run_termux_cmd(
-                    [
-                        "termux-calendar-list",
-                        "--start",
-                        "today",
-                        "--end",
-                        f"+{days}days",
-                    ]
-                )
+                from datetime import datetime, timedelta
+
+                now = int(datetime.now().timestamp() * 1000)
+                future = int((datetime.now() + timedelta(days=days)).timestamp() * 1000)
+                cmd = base_cmd + [
+                    "--projection",
+                    "title,dtstart,dtend,description,eventLocation",
+                    "--where",
+                    f"dtstart >= {now} AND dtstart < {future}",
+                ]
             else:
                 return ToolResult(success=False, error=f"Unknown action: {action}")
+
+            result = run_termux_cmd(cmd)
 
             if result["success"]:
                 data = result["data"]

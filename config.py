@@ -77,6 +77,12 @@ class Config:
     api_host: str = "0.0.0.0"
     api_port: int = 8080
 
+    # Code execution (disabled by default for security)
+    code_exec_enabled: bool = False
+
+    # Shell command execution (disabled by default for security)
+    run_shell_enabled: bool = False
+
     @property
     def ollama_url(self) -> str:
         return f"http://{self.ollama_host}:{self.ollama_port}/api/chat"
@@ -159,6 +165,14 @@ class Config:
             "JARVIS_API_ENABLED": ("api_enabled", lambda x: x.lower() == "true"),
             "JARVIS_API_HOST": "api_host",
             "JARVIS_API_PORT": ("api_port", int),
+            "JARVIS_CODE_EXEC_ENABLED": (
+                "code_exec_enabled",
+                lambda x: x.lower() == "true",
+            ),
+            "JARVIS_RUN_SHELL_ENABLED": (
+                "run_shell_enabled",
+                lambda x: x.lower() == "true",
+            ),
         }
 
         for env_var, attr in env_mapping.items():

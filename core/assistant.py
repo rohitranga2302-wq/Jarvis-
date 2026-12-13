@@ -192,7 +192,8 @@ class Jarvis:
                 "status, exit, time, tools, tool <name> [args]"
             )
 
-        return ask_ai(command)
+        role = self.security.get_role()
+        return ask_ai(command, role=role)
 
     async def process_async(self, command):
         """Async version of process for voice mode."""
@@ -305,7 +306,8 @@ class Jarvis:
             if lower == "help":
                 return "Commands: hello, remember, recall, search, update, forget, status, exit, time, tools, tool <name> [args]"
 
-            return await ask_ai_async(command)
+            role = self.security.get_role()
+            return await ask_ai_async(command, role=role)
 
     def _handle_tool_command(self, args: str) -> str:
         """Handle tool command: tool <name> [key=value ...]"""

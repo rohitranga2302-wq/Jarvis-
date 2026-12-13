@@ -127,6 +127,48 @@ class TestBuiltInTools:
         # Changed to OWNER for security - MacroDroid state could leak info
         assert tool_obj.permission == Permission.OWNER
 
+    def test_run_shell_command_disabled_by_default(self):
+        """Test run_shell_command is disabled by default."""
+        from config import DEFAULT_CONFIG
+
+        assert getattr(DEFAULT_CONFIG, "run_shell_enabled", False) is False
+
+        tool_obj = registry.get("run_shell_command")
+        assert tool_obj is not None
+
+        # Execute as owner but without enable flag
+        result = registry.execute(
+            "run_shell_command", Permission.OWNER, command="echo test", confirm=True
+        )
+        assert result.success is False
+        assert "disabled" in result.error.lower()
+
+    def test_run_shell_command_requires_confirmation(self):
+        """Test run_shell_command requires confirm=true."""
+        from config import DEFAULT_CONFIG
+
+        # Enable shell execution for this test
+        DEFAULT_CONFIG.run_shell_enabled = True
+        try:
+            tool_obj = registry.get("run_shell_command")
+            assert tool_obj is not None
+
+            # Execute without confirm - should fail
+            result = registry.execute(
+                "run_shell_command", Permission.OWNER, command="echo test"
+            )
+            assert result.success is False
+            assert "confirm" in result.error.lower()
+
+            # Execute with confirm - should work (if command is safe)
+            result = registry.execute(
+                "run_shell_command", Permission.OWNER, command="echo test", confirm=True
+            )
+            # May succeed or fail depending on command safety, but not due to missing confirm
+            assert "confirm" not in result.error.lower() if not result.success else True
+        finally:
+            DEFAULT_CONFIG.run_shell_enabled = False
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

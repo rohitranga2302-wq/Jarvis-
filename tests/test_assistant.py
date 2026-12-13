@@ -103,13 +103,37 @@ class TestJarvisAssistant:
         response = jarvis.process("recall")
         assert "Access denied" not in response
 
-        # Guests can search (returns all categories but that's OK)
+        # Guests can search (returns guest category only)
         response = jarvis.process("search test")
         assert "Access denied" not in response
 
         # But owner-only tools are still blocked
         response = jarvis.process("tool send_notification title=Test content=Hello")
         assert "Access denied" in response or "Permission denied" in response
+
+    def test_guest_cannot_see_owner_memories_in_chat(self, jarvis, monkeypatch):
+        """Test that guests don't see owner memories in AI responses."""
+        from memory.store import remember
+
+        # Store an owner memory
+        remember("auto", "Owner secret: API key is abc123")
+        remember("guest", "Guest memory: hello world")
+
+        jarvis.security.role = "guest"
+
+        # Mock the AI to return whatever memories it was given
+        async def mock_ask_ai_async(message, role="guest", **kwargs):
+            # The message should include relevant memories if any were found
+            return f"Role: {role}, Message: {message}"
+
+        monkeypatch.setattr("core.brain.ask_ai_async", mock_ask_ai_async)
+
+        # Process a message as guest - should not see owner memory
+        response = jarvis.process("What do you know about me?")
+        assert "Owner secret" not in response
+        assert "API key" not in response
+        # Should see guest memory or just the role
+        assert "guest" in response.lower() or "Role: guest" in response
 
 
 if __name__ == "__main__":

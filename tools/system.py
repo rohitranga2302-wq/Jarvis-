@@ -50,15 +50,38 @@ def get_date() -> ToolResult:
 
 @tool(
     name="run_shell_command",
-    description="Run a safe shell command (owner only)",
+    description="Run a safe shell command (owner only, disabled by default)",
     permission=Permission.OWNER,
     parameters=[
         ToolParameter("command", str, "Command to execute"),
         ToolParameter("timeout", int, "Timeout in seconds", required=False, default=30),
+        ToolParameter(
+            "confirm",
+            bool,
+            "Confirm execution (required)",
+            required=False,
+            default=False,
+        ),
     ],
 )
-def run_shell_command(command: str, timeout: int = 30) -> ToolResult:
+def run_shell_command(
+    command: str, timeout: int = 30, confirm: bool = False
+) -> ToolResult:
     """Run a shell command with safety checks."""
+    # Check if shell execution is enabled
+    if not getattr(DEFAULT_CONFIG, "run_shell_enabled", False):
+        return ToolResult(
+            success=False,
+            error="Shell command execution is disabled. Enable with run_shell_enabled=true in config.",
+        )
+
+    # Require explicit confirmation
+    if not confirm:
+        return ToolResult(
+            success=False,
+            error="Shell command execution requires confirmation. Set confirm=true.",
+        )
+
     # Basic safety - deny dangerous commands
     dangerous = [
         "rm -rf",

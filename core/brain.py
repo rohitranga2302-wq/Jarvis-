@@ -235,6 +235,7 @@ async def ask_ai_async(
     include_reasoning: bool = True,
     trace: Optional[ReasoningTrace] = None,
     force_primary: bool = False,
+    role: str = "guest",
 ) -> str:
     """Async non-streaming AI request with caching, reasoning trace, and hybrid routing."""
     global MODE
@@ -262,10 +263,14 @@ async def ask_ai_async(
         if trace:
             trace.add_step("retrieve", "Fetching relevant memories")
 
-        relevant = find_relevant_memories(message)
-        memories = recall("auto", limit=10)
-        if relevant:
-            memories = list(dict.fromkeys(relevant + memories))
+        relevant = find_relevant_memories(message, role=role)
+        # Only recall auto category for owners
+        if role == "owner":
+            memories = recall("auto", limit=10)
+            if relevant:
+                memories = list(dict.fromkeys(relevant + memories))
+        else:
+            memories = []
 
         if trace:
             trace.add_step(
@@ -381,6 +386,7 @@ async def ask_ai_stream(
     include_reasoning: bool = True,
     trace: Optional[ReasoningTrace] = None,
     force_primary: bool = False,
+    role: str = "guest",
 ) -> AsyncGenerator[str, None]:
     """Stream AI response token by token with optional reasoning trace and hybrid routing."""
     global MODE
@@ -406,10 +412,14 @@ async def ask_ai_stream(
         return
 
     try:
-        relevant = find_relevant_memories(message)
-        memories = recall("auto", limit=10)
-        if relevant:
-            memories = list(dict.fromkeys(relevant + memories))
+        relevant = find_relevant_memories(message, role=role)
+        # Only recall auto category for owners
+        if role == "owner":
+            memories = recall("auto", limit=10)
+            if relevant:
+                memories = list(dict.fromkeys(relevant + memories))
+        else:
+            memories = []
 
         system_prompt = _build_enhanced_prompt(
             message,
@@ -523,14 +533,14 @@ async def ask_ai_stream(
 
 
 # Sync wrapper for backward compatibility
-def ask_ai(message: str) -> str:
+def ask_ai(message: str, role: str = "guest") -> str:
     """Synchronous wrapper for backward compatibility."""
     try:
         loop = asyncio.get_event_loop()
     except RuntimeError:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-    return loop.run_until_complete(ask_ai_async(message))
+    return loop.run_until_complete(ask_ai_async(message, role=role))
 
 
 def ask_ai_with_trace(message: str) -> tuple[str, ReasoningTrace]:

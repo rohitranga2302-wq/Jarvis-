@@ -76,18 +76,22 @@ class JarvisAPI:
 
         @web.middleware
         async def auth_middleware(request: Request, handler):
-            # Skip auth for health check and static files
-            if request.path in ["/health", "/ui"] or request.path.startswith("/ui/"):
+            # Skip auth for health check, login, and static files
+            if request.path in [
+                "/health",
+                "/auth/login",
+                "/ui",
+            ] or request.path.startswith("/ui/"):
                 return await handler(request)
 
             # Extract auth token from header
             auth_header = request.headers.get("Authorization", "")
-            role = "guest"
+            role = None
             token = None
 
             if auth_header.startswith("Bearer "):
                 token = auth_header[7:]
-                role = self._auth_sessions.get(token, "guest")
+                role = self._auth_sessions.get(token)
             elif auth_header.startswith("Basic "):
                 # Support basic auth with passphrase
                 import base64
@@ -97,9 +101,18 @@ class JarvisAPI:
                     if ":" in credentials:
                         _, passphrase = credentials.split(":", 1)
                         if verify_passphrase(passphrase):
-                            role = "owner"
+                            role = ROLES["OWNER"]
                 except Exception:
                     pass
+
+            # Reject if no valid authentication
+            if role is None:
+                return web.json_response(
+                    {
+                        "error": "Authentication required. Provide Bearer token or Basic auth."
+                    },
+                    status=401,
+                )
 
             # Check rate limiting for auth attempts
             client_ip = request.remote or "unknown"

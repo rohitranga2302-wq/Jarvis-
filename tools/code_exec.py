@@ -10,6 +10,7 @@ import signal
 import multiprocessing
 from typing import Dict, Any, Optional
 from .base import Tool, ToolResult, ToolParameter, Permission, tool
+from config import DEFAULT_CONFIG
 
 
 class CodeExecutionError(Exception):
@@ -85,7 +86,6 @@ ALLOWED_MODULES = {
     "base64",
     "urllib.parse",
     "html",
-    "sys",
 }
 
 
@@ -217,6 +217,13 @@ class CodeExecutionTool(Tool):
             if error:
                 return ToolResult(success=False, error=error)
 
+            # Check if code execution is enabled
+            if not getattr(DEFAULT_CONFIG, "code_exec_enabled", False):
+                return ToolResult(
+                    success=False,
+                    error="Code execution is disabled. Enable with code_exec_enabled=true in config.",
+                )
+
             code = kwargs["code"]
             timeout = min(kwargs.get("timeout", 5), 30)
             use_process = kwargs.get("use_process", False)
@@ -278,7 +285,7 @@ class CodeExecutionTool(Tool):
 
 @tool(
     name="code_exec",
-    description="Execute Python code in a sandboxed environment with restricted imports and builtins.",
+    description="Execute Python code in a sandboxed environment with restricted imports and builtins (disabled by default).",
     permission=Permission.OWNER,
     parameters=[
         ToolParameter(

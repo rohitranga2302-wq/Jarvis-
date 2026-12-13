@@ -4,6 +4,8 @@ Multi-step tool execution engine for complex workflows.
 
 import asyncio
 import json
+import operator
+import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 from tools.base import (
@@ -15,6 +17,136 @@ from tools.base import (
     ToolParameter,
 )
 from config import DEFAULT_CONFIG
+
+
+# Safe condition evaluator - supports basic comparisons and logical operators
+class ConditionEvaluator:
+    """Safely evaluate simple conditions without eval()."""
+
+    # Supported operators
+    OPERATORS = {
+        "==": operator.eq,
+        "!=": operator.ne,
+        "<": operator.lt,
+        "<=": operator.le,
+        ">": operator.gt,
+        ">=": operator.ge,
+        "and": lambda a, b: a and b,
+        "or": lambda a, b: a or b,
+        "not": operator.not_,
+    }
+
+    # Regex to parse simple conditions like "var < 20" or "var == 'value'"
+    CONDITION_PATTERN = re.compile(
+        r"""
+        ^\s*
+        (?P<left>\w+(?:\.\w+)*)\s*
+        (?P<op>==|!=|<=|>=|<|>)\s*
+        (?P<right>.+?)
+        \s*$
+    """,
+        re.VERBOSE,
+    )
+
+    @classmethod
+    def evaluate(cls, condition: str, context: dict) -> bool:
+        """Safely evaluate a condition string against context."""
+        condition = condition.strip()
+
+        # Handle simple boolean context variables
+        if condition in context:
+            val = context[condition]
+            if isinstance(val, bool):
+                return val
+            # Truthy/falsy for other types
+            return bool(val)
+
+        # Handle 'not' prefix
+        if condition.startswith("not "):
+            return not cls.evaluate(condition[4:].strip(), context)
+
+        # Handle 'and' / 'or' (simple case - split and evaluate recursively)
+        if " and " in condition:
+            parts = [p.strip() for p in condition.split(" and ")]
+            return all(cls.evaluate(p, context) for p in parts)
+
+        if " or " in condition:
+            parts = [p.strip() for p in condition.split(" or ")]
+            return any(cls.evaluate(p, context) for p in parts)
+
+        # Parse comparison: var op value
+        match = cls.CONDITION_PATTERN.match(condition)
+        if not match:
+            raise ValueError(f"Invalid condition format: {condition}")
+
+        left = match.group("left")
+        op = match.group("op")
+        right_str = match.group("right").strip()
+
+        # Get left value from context
+        left_val = context.get(left)
+        if left_val is None:
+            # Check for nested access like "battery.percentage"
+            if "." in left:
+                parts = left.split(".")
+                obj = context.get(parts[0])
+                for part in parts[1:]:
+                    if obj is None:
+                        break
+                    obj = (
+                        getattr(obj, part, None)
+                        if hasattr(obj, part)
+                        else (obj.get(part) if isinstance(obj, dict) else None)
+                    )
+                left_val = obj
+
+        if left_val is None:
+            raise ValueError(f"Variable not found in context: {left}")
+
+        # Parse right value
+        right_val = cls._parse_value(right_str)
+
+        # Apply operator
+        if op not in cls.OPERATORS:
+            raise ValueError(f"Unsupported operator: {op}")
+
+        try:
+            return cls.OPERATORS[op](left_val, right_val)
+        except TypeError:
+            # Type mismatch - try string comparison
+            return cls.OPERATORS[op](str(left_val), str(right_val))
+
+    @classmethod
+    def _parse_value(cls, value_str: str) -> Any:
+        """Parse a value string into Python value."""
+        value_str = value_str.strip()
+
+        # String literals
+        if (value_str.startswith("'") and value_str.endswith("'")) or (
+            value_str.startswith('"') and value_str.endswith('"')
+        ):
+            return value_str[1:-1]
+
+        # Numbers
+        try:
+            if "." in value_str:
+                return float(value_str)
+            return int(value_str)
+        except ValueError:
+            pass
+
+        # Booleans
+        if value_str.lower() == "true":
+            return True
+        if value_str.lower() == "false":
+            return False
+
+        # None
+        if value_str.lower() == "none":
+            return None
+
+        # Variable reference
+        return value_str
 
 
 @dataclass
@@ -93,10 +225,7 @@ class ToolChain:
             # Evaluate condition if present
             if step.condition:
                 try:
-                    # Provide context variables for condition evaluation
-                    cond_context = {"__builtins__": {}}
-                    cond_context.update(self.context)
-                    if not eval(step.condition, cond_context):
+                    if not ConditionEvaluator.evaluate(step.condition, self.context):
                         results.append(
                             ToolResult(
                                 success=True, result=f"Skipped (condition false)"
@@ -163,9 +292,9 @@ class ToolChain:
                 skip = False
                 if step.condition:
                     try:
-                        cond_context = {"__builtins__": {}}
-                        cond_context.update(self.context)
-                        if not eval(step.condition, cond_context):
+                        if not ConditionEvaluator.evaluate(
+                            step.condition, self.context
+                        ):
                             results[j] = ToolResult(
                                 success=True, result=f"Skipped (condition false)"
                             )
