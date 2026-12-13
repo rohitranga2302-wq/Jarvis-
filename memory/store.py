@@ -104,18 +104,33 @@ def search_memories(keyword, role="guest"):
     return rows
 
 
-def update_memory(old_content, new_content):
+def update_memory(old_content, new_content, role="guest"):
     with connect() as db:
-        cursor = db.execute(
-            "UPDATE memories SET content = ? WHERE content = ?",
-            (new_content, old_content),
-        )
+        if role == "owner":
+            cursor = db.execute(
+                "UPDATE memories SET content = ? WHERE content = ? AND category IN ('general', 'auto')",
+                (new_content, old_content),
+            )
+        else:
+            cursor = db.execute(
+                "UPDATE memories SET content = ? WHERE content = ? AND category = 'guest'",
+                (new_content, old_content),
+            )
         return cursor.rowcount
 
 
-def forget_memory(content):
+def forget_memory(content, role="guest"):
     with connect() as db:
-        cursor = db.execute("DELETE FROM memories WHERE content = ?", (content,))
+        if role == "owner":
+            cursor = db.execute(
+                "DELETE FROM memories WHERE content = ? AND category IN ('general', 'auto')",
+                (content,),
+            )
+        else:
+            cursor = db.execute(
+                "DELETE FROM memories WHERE content = ? AND category = 'guest'",
+                (content,),
+            )
         return cursor.rowcount
 
 

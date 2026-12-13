@@ -66,6 +66,14 @@ from tools.sensors import (
     calendar_func,
     media_func,
 )
+from tools.plugin import (
+    plugin_list,
+    plugin_load,
+    plugin_unload,
+    plugin_reload,
+    create_plugin_manager,
+    PluginManager,
+)
 
 __all__ = [
     "Tool",
@@ -120,6 +128,12 @@ __all__ = [
     "sms_func",
     "calendar_func",
     "media_func",
+    "plugin_list",
+    "plugin_load",
+    "plugin_unload",
+    "plugin_reload",
+    "create_plugin_manager",
+    "PluginManager",
 ]
 
 # Default registry instance
@@ -167,3 +181,12 @@ registry.register(contacts_func)
 registry.register(sms_func)
 registry.register(calendar_func)
 registry.register(media_func)
+
+# Register plugin tools
+registry.register(plugin_list)
+registry.register(plugin_load)
+registry.register(plugin_unload)
+registry.register(plugin_reload)
+
+# Initialize plugin manager
+create_plugin_manager(registry, "plugins")

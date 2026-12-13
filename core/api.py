@@ -423,7 +423,8 @@ class JarvisAPI:
 
             # The key in URL is actually the content to delete
             content = request.match_info["key"]
-            forget_memory(content)
+            role = request.get("user_role", "guest")
+            forget_memory(content, role=role)
             return web.json_response({"success": True, "message": "Memory deleted"})
         except Exception as e:
             return web.json_response({"error": str(e)}, status=500)

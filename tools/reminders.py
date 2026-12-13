@@ -64,7 +64,9 @@ class ReminderManager:
             # Send notification via Termux
             import subprocess
 
-            subprocess.run(
+            # Use reminder ID as string for --id parameter
+            notification_id = f"jarvis_reminder_{reminder.id}"
+            result = subprocess.run(
                 [
                     "termux-notification",
                     "--title",
@@ -72,14 +74,19 @@ class ReminderManager:
                     "--content",
                     reminder.message,
                     "--id",
-                    hash(reminder.id) % 10000,
+                    notification_id,
                 ],
                 check=False,
                 capture_output=True,
+                text=True,
                 timeout=5,
             )
-        except Exception:
-            pass  # Silently fail if notification unavailable
+            if result.returncode != 0:
+                print(
+                    f"Warning: Notification failed for reminder {reminder.id}: {result.stderr}"
+                )
+        except Exception as e:
+            print(f"Warning: Notification error for reminder {reminder.id}: {e}")
 
         reminder.last_triggered = datetime.now()
 
@@ -328,7 +335,7 @@ def reminder_test(message: str = "Test reminder from Jarvis") -> ToolResult:
                 "--content",
                 message,
                 "--id",
-                "9999",
+                "jarvis_test_9999",
             ],
             check=False,
             capture_output=True,

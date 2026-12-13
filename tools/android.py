@@ -18,10 +18,20 @@ from tools.base import tool, ToolResult, Permission, ToolParameter
     ],
 )
 def open_app(package: str) -> ToolResult:
-    """Open an Android app."""
+    """Open an Android app using am start."""
     try:
+        # Use am start to launch app by package name
         result = subprocess.run(
-            ["termux-open", "--package", package],
+            ["am", "start", "-n", f"{package}/.MainActivity"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if result.returncode == 0:
+            return ToolResult(success=True, result=f"Opened {package}")
+        # Try alternative: just the package name
+        result = subprocess.run(
+            ["am", "start", "-p", package],
             capture_output=True,
             text=True,
             timeout=10,

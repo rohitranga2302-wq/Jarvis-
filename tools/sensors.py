@@ -214,7 +214,9 @@ class ContactsTool(Tool):
                     return ToolResult(
                         success=False, error="Contact ID required for get"
                     )
-                result = run_termux_cmd(["termux-contact-get", contact_id])
+                # termux-contact-get doesn't exist in Termux:API
+                # Search by ID using termux-contact-list with query
+                result = run_termux_cmd(["termux-contact-list", "-q", contact_id])
             else:
                 return ToolResult(success=False, error=f"Unknown action: {action}")
 

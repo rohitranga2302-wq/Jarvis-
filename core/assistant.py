@@ -140,7 +140,8 @@ class Jarvis:
                 return "Use: update old memory | new memory"
 
             old_content, new_content = parts
-            count = update_memory(old_content.strip(), new_content.strip())
+            role = self.security.get_role()
+            count = update_memory(old_content.strip(), new_content.strip(), role=role)
 
             if count:
                 invalidate_all_caches()
@@ -153,7 +154,8 @@ class Jarvis:
             if not content:
                 return "Which memory should I forget?"
 
-            count = forget_memory(content)
+            role = self.security.get_role()
+            count = forget_memory(content, role=role)
 
             if count:
                 invalidate_all_caches()

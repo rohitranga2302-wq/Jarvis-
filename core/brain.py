@@ -325,6 +325,7 @@ async def ask_ai_async(
                 "model": model,
                 "messages": messages,
                 "stream": False,
+                "think": False,
                 "options": {
                     "temperature": DEFAULT_CONFIG.ollama_temperature,
                     "num_ctx": DEFAULT_CONFIG.ollama_num_ctx,

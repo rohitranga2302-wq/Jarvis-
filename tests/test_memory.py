@@ -67,7 +67,7 @@ def test_search_memories(temp_db):
 
 def test_update_memory(temp_db):
     remember("general", "Old content")
-    count = update_memory("Old content", "New content")
+    count = update_memory("Old content", "New content", role="owner")
     assert count == 1
 
     memories = recall("general")
@@ -77,11 +77,29 @@ def test_update_memory(temp_db):
 
 def test_forget_memory(temp_db):
     remember("general", "To be forgotten")
-    count = forget_memory("To be forgotten")
+    count = forget_memory("To be forgotten", role="owner")
     assert count == 1
 
     memories = recall("general")
     assert "To be forgotten" not in memories
+
+
+def test_forget_memory_guest_cannot_forget_owner(temp_db):
+    remember("general", "Owner secret")
+    count = forget_memory("Owner secret", role="guest")
+    assert count == 0
+
+    memories = recall("general")
+    assert "Owner secret" in memories
+
+
+def test_forget_memory_owner_can_forget_owner(temp_db):
+    remember("general", "Owner content")
+    count = forget_memory("Owner content", role="owner")
+    assert count == 1
+
+    memories = recall("general")
+    assert "Owner content" not in memories
 
 
 def test_find_relevant_memories(temp_db):
