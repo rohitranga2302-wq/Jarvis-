@@ -49,13 +49,20 @@ def test_recall_with_limit(temp_db):
 def test_search_memories(temp_db):
     remember("general", "My dream project is to build an AI assistant")
     remember("general", "I like pizza")
+    remember("guest", "Guest memory about dreams")
 
-    results = search_memories("dream project")
+    # Owner can search general and auto
+    results = search_memories("dream project", role="owner")
     assert len(results) == 1
     assert results[0][2] == "My dream project is to build an AI assistant"
 
-    results = search_memories("pizza")
+    results = search_memories("pizza", role="owner")
     assert len(results) == 1
+
+    # Guest can only search guest category
+    results = search_memories("dream", role="guest")
+    assert len(results) == 1
+    assert results[0][2] == "Guest memory about dreams"
 
 
 def test_update_memory(temp_db):
@@ -81,14 +88,21 @@ def test_find_relevant_memories(temp_db):
     remember("general", "My dream project is to build an AI assistant", importance=5)
     remember("general", "I like eating pizza on Fridays", importance=2)
     remember("general", "The weather is nice today", importance=1)
+    remember("guest", "Guest dream memory", importance=5)
 
-    relevant = find_relevant_memories("dream project")
+    # Owner can find from general and auto
+    relevant = find_relevant_memories("dream project", role="owner")
     assert len(relevant) >= 1
     assert "dream project" in relevant[0].lower()
 
-    relevant = find_relevant_memories("pizza fridays")
+    relevant = find_relevant_memories("pizza fridays", role="owner")
     assert len(relevant) >= 1
     assert "pizza" in relevant[0].lower()
+
+    # Guest can only find from guest category
+    relevant = find_relevant_memories("dream", role="guest")
+    assert len(relevant) >= 1
+    assert "dream" in relevant[0].lower()
 
 
 def test_conversation_history(temp_db):

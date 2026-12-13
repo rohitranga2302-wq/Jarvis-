@@ -21,7 +21,7 @@ class FileOperationsTool(Tool):
 
     name = "file_ops"
     description = "Perform file operations (read, write, list, delete) within a sandboxed directory."
-    permission = Permission.GUEST
+    permission = Permission.OWNER
 
     def __init__(self):
         # Use configured sandbox directory or default to ~/.jarvis/files
@@ -70,9 +70,25 @@ class FileOperationsTool(Tool):
 
     def _resolve_path(self, path: str) -> Path:
         """Resolve path within sandbox, preventing directory traversal."""
-        target = (self.sandbox_root / path).resolve()
-        if not str(target).startswith(str(self.sandbox_root)):
+        # Normalize path to remove . and .. components before resolution
+        normalized = os.path.normpath(path)
+        # Block absolute paths and paths starting with ..
+        if os.path.isabs(normalized) or normalized.startswith(".."):
             raise FileOperationsError(f"Path traversal attempt blocked: {path}")
+
+        target = (self.sandbox_root / normalized).resolve()
+        sandbox_resolved = self.sandbox_root.resolve()
+
+        # Ensure target is within sandbox using commonpath for safety
+        try:
+            if os.path.commonpath([str(target), str(sandbox_resolved)]) != str(
+                sandbox_resolved
+            ):
+                raise FileOperationsError(f"Path traversal attempt blocked: {path}")
+        except ValueError:
+            # Different drives on Windows
+            raise FileOperationsError(f"Path traversal attempt blocked: {path}")
+
         return target
 
     def execute(self, **kwargs) -> ToolResult:
@@ -307,7 +323,7 @@ class FileOperationsTool(Tool):
 @tool(
     name="file_ops",
     description="Perform file operations (read, write, list, delete, exists, copy, move, mkdir) within a sandboxed directory.",
-    permission=Permission.GUEST,
+    permission=Permission.OWNER,
     parameters=[
         ToolParameter(
             name="operation",

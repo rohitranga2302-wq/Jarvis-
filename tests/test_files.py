@@ -16,7 +16,7 @@ class TestFileOperationsTool:
         """Test tool initializes correctly."""
         tool = FileOperationsTool()
         assert tool.name == "file_ops"
-        assert tool.permission.value == "guest"
+        assert tool.permission.value == "owner"
         assert len(tool.parameters) == 5
 
     def test_file_ops_tool_parameters(self):

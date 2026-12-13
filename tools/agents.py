@@ -282,10 +282,10 @@ def create_default_agents():
         permission=Permission.OWNER,
     )
 
-    # System Agent
+    # System Agent - OWNER only due to run_shell_command
     system_agent = Agent(
         name="system",
-        description="System information and shell commands",
+        description="System information and shell commands (owner only)",
         system_prompt=(
             "You are a system agent. Provide system information and run safe commands. "
             "When you need to use a tool, respond with: "
@@ -299,7 +299,7 @@ def create_default_agents():
             "get_wifi_status",
         ],
         keywords=["time", "date", "system", "shell", "command", "battery", "wifi"],
-        permission=Permission.GUEST,
+        permission=Permission.OWNER,
     )
 
     # Default general agent
@@ -393,7 +393,8 @@ def agent_run(agent_name: str, task: str) -> ToolResult:
     # Create context
     from memory.store import find_relevant_memories, get_conversation_history
 
-    memory_results = find_relevant_memories(task, limit=5)
+    role = session.get_role()
+    memory_results = find_relevant_memories(task, limit=5, role=role)
     conversation_history = get_conversation_history(limit=10)
 
     context = AgentContext(
@@ -434,7 +435,8 @@ def agent_auto(task: str) -> ToolResult:
     # Create context
     from memory.store import find_relevant_memories, get_conversation_history
 
-    memory_results = find_relevant_memories(task, limit=5)
+    role = session.get_role()
+    memory_results = find_relevant_memories(task, limit=5, role=role)
     conversation_history = get_conversation_history(limit=10)
 
     context = AgentContext(

@@ -43,7 +43,7 @@ class SensorTool(Tool):
 
     name = "sensor"
     description = "Access Android sensors (accelerometer, gyroscope, light, proximity, GPS, etc.) via Termux:API."
-    permission = Permission.GUEST
+    permission = Permission.OWNER
 
     def __init__(self):
         self.parameters = [
@@ -467,7 +467,7 @@ class MediaTool(Tool):
 @tool(
     name="sensor",
     description="Access Android sensors via Termux:API.",
-    permission=Permission.GUEST,
+    permission=Permission.OWNER,
     parameters=[
         ToolParameter(
             name="sensor", type=str, description="Sensor type", required=True

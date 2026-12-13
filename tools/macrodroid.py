@@ -85,7 +85,7 @@ def macrodroid_list() -> ToolResult:
 @tool(
     name="macrodroid_get_state",
     description="Get the state (enabled/disabled) of a MacroDroid macro",
-    permission=Permission.GUEST,
+    permission=Permission.OWNER,
     parameters=[
         ToolParameter("macro_name", str, "Name of the macro to check"),
     ],

@@ -329,14 +329,24 @@ class JarvisAPI:
             return web.json_response({"error": str(e)}, status=500)
 
     async def list_memories(self, request: Request) -> Response:
-        """List all memories."""
+        """List memory stats with role-based filtering."""
         from memory.store import get_memory_stats
 
+        role = request.get("user_role", "guest")
         stats = get_memory_stats()
+        # Filter categories by role
+        if role != ROLES["OWNER"]:
+            # Guest only sees guest category
+            filtered = {k: v for k, v in stats["by_category"].items() if k == "guest"}
+            stats = {
+                "total_memories": filtered.get("guest", 0),
+                "by_category": filtered,
+                "conversation_turns": stats["conversation_turns"],
+            }
         return web.json_response(stats)
 
     async def add_memory(self, request: Request) -> Response:
-        """Add a new memory."""
+        """Add a new memory (role-enforced category)."""
         try:
             data = await request.json()
             content = data.get("content", "")
@@ -344,17 +354,46 @@ class JarvisAPI:
             importance = data.get("importance", 0.5)
 
             from memory.store import remember
+            from security.permissions import ROLES
+
+            role = request.get("user_role", "guest")
+
+            # Enforce role-based category for writing
+            if role != ROLES["OWNER"]:
+                category = "guest"
+            else:
+                if category not in ("general", "auto"):
+                    category = "general"
 
             remember(category, content, importance)
-            return web.json_response({"success": True, "message": "Memory added"})
+            return web.json_response(
+                {"success": True, "message": "Memory added", "category": category}
+            )
         except Exception as e:
             return web.json_response({"error": str(e)}, status=500)
 
     async def get_memories_by_category(self, request: Request) -> Response:
-        """Get memories by category."""
+        """Get memories by category (role-enforced)."""
         from memory.store import recall
+        from security.permissions import ROLES
 
+        role = request.get("user_role", "guest")
         category = request.match_info["category"]
+
+        # Enforce role-based category access
+        if role != ROLES["OWNER"]:
+            if category != "guest":
+                return web.json_response(
+                    {"error": "Guests can only access 'guest' category"}, status=403
+                )
+        else:
+            # Owner can access general and auto, but not guest (separate namespace)
+            if category not in ("general", "auto"):
+                return web.json_response(
+                    {"error": "Owners can only access 'general' or 'auto' categories"},
+                    status=403,
+                )
+
         memories = recall(category=category)
         return web.json_response({"category": category, "memories": memories})
 
@@ -548,6 +587,7 @@ __all__ = ["JarvisAPI", "create_api_server"]
 async def main():
     """Run API server standalone."""
     import argparse
+    import signal
 
     parser = argparse.ArgumentParser(description="Jarvis API Server")
     parser.add_argument("--host", default="0.0.0.0", help="Host to bind to")

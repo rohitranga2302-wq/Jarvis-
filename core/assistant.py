@@ -123,7 +123,8 @@ class Jarvis:
 
         if lower.startswith("search "):
             keyword = command[7:].strip()
-            results = search_memories(keyword)
+            role = self.security.get_role()
+            results = search_memories(keyword, role)
 
             if not results:
                 return "No matching memories found."
@@ -161,6 +162,10 @@ class Jarvis:
 
         if lower.startswith("tool "):
             return self._handle_tool_command(command[5:].strip())
+
+        # Agent auto mode uses find_relevant_memories which needs role
+        from memory.store import find_relevant_memories
+        # This will be called via agent_run/agent_auto tools, handled there
 
         if lower == "tools":
             return self._list_tools()
@@ -276,7 +281,8 @@ class Jarvis:
 
             if lower.startswith("search "):
                 keyword = command[7:].strip()
-                results = search_memories(keyword)
+                role = self.security.get_role()
+                results = search_memories(keyword, role)
                 if not results:
                     return "No matching memories found."
                 return "I found these memories:\n" + "\n".join(

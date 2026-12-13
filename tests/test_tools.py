@@ -124,9 +124,8 @@ class TestBuiltInTools:
     def test_macrodroid_get_state_guest_access(self):
         tool_obj = registry.get("macrodroid_get_state")
         assert tool_obj is not None
-        # Should not be blocked for guest (permission=GUEST)
-        # We can't easily test execution without MacroDroid installed, but verify registration
-        assert tool_obj.permission == Permission.GUEST
+        # Changed to OWNER for security - MacroDroid state could leak info
+        assert tool_obj.permission == Permission.OWNER
 
 
 if __name__ == "__main__":

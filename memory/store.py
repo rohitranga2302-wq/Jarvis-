@@ -77,13 +77,29 @@ def recall(category=None, limit=None):
     return [row[0] for row in rows]
 
 
-def search_memories(keyword):
+def search_memories(keyword, role="guest"):
+    """Search memories with role-based category filtering.
+
+    Guests can only search 'guest' category.
+    Owners can search 'general' and 'auto' categories.
+    """
     with connect() as db:
-        rows = db.execute(
-            "SELECT id, category, content, importance FROM memories "
-            "WHERE content LIKE ? ORDER BY importance DESC, id DESC",
-            (f"%{keyword}%",),
-        ).fetchall()
+        if role == "owner":
+            # Owner can search general and auto categories
+            rows = db.execute(
+                "SELECT id, category, content, importance FROM memories "
+                "WHERE content LIKE ? AND category IN ('general', 'auto') "
+                "ORDER BY importance DESC, id DESC",
+                (f"%{keyword}%",),
+            ).fetchall()
+        else:
+            # Guest can only search guest category
+            rows = db.execute(
+                "SELECT id, category, content, importance FROM memories "
+                "WHERE content LIKE ? AND category = 'guest' "
+                "ORDER BY importance DESC, id DESC",
+                (f"%{keyword}%",),
+            ).fetchall()
 
     return rows
 
@@ -120,7 +136,12 @@ def save_conversation_turn(user_message, assistant_message):
         )
 
 
-def find_relevant_memories(query, limit=5):
+def find_relevant_memories(query, limit=5, role="guest"):
+    """Find relevant memories with role-based category filtering.
+
+    Guests only see 'guest' category memories.
+    Owners see 'general' and 'auto' category memories.
+    """
     import re
     from difflib import SequenceMatcher
 
@@ -154,9 +175,18 @@ def find_relevant_memories(query, limit=5):
     words -= stop_words
 
     with connect() as db:
-        rows = db.execute(
-            "SELECT content, importance FROM memories ORDER BY importance DESC, id DESC"
-        ).fetchall()
+        if role == "owner":
+            rows = db.execute(
+                "SELECT content, importance FROM memories "
+                "WHERE category IN ('general', 'auto') "
+                "ORDER BY importance DESC, id DESC"
+            ).fetchall()
+        else:
+            rows = db.execute(
+                "SELECT content, importance FROM memories "
+                "WHERE category = 'guest' "
+                "ORDER BY importance DESC, id DESC"
+            ).fetchall()
 
     ranked = []
     for memory, importance in rows:
