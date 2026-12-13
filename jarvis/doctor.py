@@ -71,10 +71,13 @@ def check_termux_api():
     if "ANDROID_ROOT" not in os.environ and "TERMUX_VERSION" not in os.environ:
         return True, "Not on Android (skipped)"
     try:
+        # Check if termux-api-start exists (it's a simple script that starts the service)
         result = subprocess.run(
-            ["termux-api-start", "--help"], capture_output=True, timeout=5
+            ["which", "termux-api-start"], capture_output=True, timeout=5
         )
-        return True, "Termux:API available"
+        if result.returncode == 0:
+            return True, "Termux:API available"
+        return False, "Termux:API not installed (install from F-Droid)"
     except FileNotFoundError:
         return False, "Termux:API not installed (install from F-Droid)"
     except Exception:

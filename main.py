@@ -47,9 +47,18 @@ def run_wake_word_mode(jarvis: Jarvis, config: Config):
     print("JARVIS WAKE-WORD MODE: ONLINE")
     print("Listening for wake words...")
 
+    detector = None
+
     def on_wake():
         print("\n[Wake word detected]")
-        run_voice_mode(jarvis, config)
+        if detector:
+            detector.stop()
+        try:
+            run_voice_mode(jarvis, config)
+        finally:
+            if detector and jarvis.running:
+                print("Restarting wake word detection...")
+                detector.start()
 
     detector = create_wake_word_detector(on_wake, config)
     detector.start()
@@ -62,7 +71,8 @@ def run_wake_word_mode(jarvis: Jarvis, config: Config):
     except KeyboardInterrupt:
         print("\nJarvis stopped.")
     finally:
-        detector.stop()
+        if detector:
+            detector.stop()
 
 
 async def run_api_mode(jarvis: Jarvis, config: Config):
