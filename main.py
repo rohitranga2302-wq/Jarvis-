@@ -8,6 +8,7 @@ import argparse
 import sys
 import os
 import signal
+import asyncio
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -147,8 +148,6 @@ def main():
     elif args.mode == "wake":
         run_wake_word_mode(jarvis, config)
     elif args.mode == "api":
-        import asyncio
-
         asyncio.run(run_api_mode(jarvis, config))
     else:
         run_cli_mode(jarvis, config)

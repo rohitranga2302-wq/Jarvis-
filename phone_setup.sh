@@ -58,9 +58,18 @@ termux-setup-storage
 echo "[4/11] Cloning Jarvis repository..."
 if [ -d "$JARVIS_DIR/.git" ]; then
     echo "  Repository exists, pulling latest..."
-    cd "$JARVIS_DIR" && git fetch && git reset --hard origin/main
+    cd "$JARVIS_DIR" && git fetch && git stash push -u -m "auto-stash $(date)" && git pull origin main
 else
-    git clone https://github.com/rohitranga2302-wq/Jarvis-.git "$JARVIS_DIR"
+    git clone https://github.com/rohitranga2302-wq/Jarvis-.git "$JARVIS_DIR" || {
+        echo "Git clone failed, trying with token..."
+        # Try with HTTPS token if available
+        if [ -n "$GITHUB_TOKEN" ]; then
+            git clone https://${GITHUB_TOKEN}@github.com/rohitranga2302-wq/Jarvis-.git "$JARVIS_DIR"
+        else
+            echo "Cannot clone without GITHUB_TOKEN. Set it or clone manually."
+            exit 1
+        fi
+    }
     cd "$JARVIS_DIR"
 fi
 
@@ -83,7 +92,9 @@ else
     fi
     
     # ARM64: Try install.sh first, fallback to direct binary
-    cat > /tmp/install_ollama.sh << 'EOF'
+    OLLAMA_INSTALL_DIR="$JARVIS_DIR/ollama_install"
+    mkdir -p "$OLLAMA_INSTALL_DIR"
+    cat > "$OLLAMA_INSTALL_DIR/install_ollama.sh" << 'EOF'
 #!/bin/bash
 set -e
 # Try official install script
@@ -92,7 +103,7 @@ if curl -fsSL https://ollama.com/install.sh | sh; then
 else
     echo "Official install failed, trying direct ARM64 binary..."
     # Direct ARM64 binary fallback
-    cd /tmp
+    cd "$OLLAMA_INSTALL_DIR"
     curl -fsSL -O https://github.com/ollama/ollama/releases/latest/download/ollama-linux-arm64.tgz
     tar -xzf ollama-linux-arm64.tgz
     mv ollama /usr/local/bin/
@@ -105,7 +116,7 @@ OLLAMA_PID=$!
 sleep 8
 
 # Pull models with retry
-for model in qwen2.5:1.5b qwen2.5:0.5b; do
+for model in qwen3.5:2b-q4_K_M qwen3.5:0.5b-q4_K_M; do
     for attempt in 1 2 3; do
         if ollama pull "$model"; then
             echo "Pulled $model"
@@ -119,8 +130,8 @@ done
 
 pkill -f "ollama serve" || true
 EOF
-    chmod +x /tmp/install_ollama.sh
-    proot-distro login ubuntu -- bash /tmp/install_ollama.sh
+    chmod +x "$OLLAMA_INSTALL_DIR/install_ollama.sh"
+    proot-distro login ubuntu -- bash "$OLLAMA_INSTALL_DIR/install_ollama.sh"
 fi
 
 # Verify models exist

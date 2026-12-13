@@ -163,8 +163,23 @@ class JarvisAPI:
         # WebSocket for real-time updates
         self.app.router.add_get("/ws", self.websocket_handler)
 
-        # Static files for Web UI
-        self.app.router.add_static("/ui", path="web_ui", name="web_ui")
+        # Static files for Web UI - add explicit index routes FIRST
+        import os
+
+        web_ui_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web_ui")
+        # Serve index.html for /ui and /ui/ (must be before static route)
+        self.app.router.add_get("/ui", self.serve_ui_index)
+        self.app.router.add_get("/ui/", self.serve_ui_index)
+        # Static files (css, js, etc.)
+        self.app.router.add_static("/ui", path=web_ui_path, name="web_ui")
+
+    async def serve_ui_index(self, request: Request) -> Response:
+        """Serve the Web UI index.html."""
+        import os
+
+        web_ui_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web_ui")
+        index_path = os.path.join(web_ui_path, "index.html")
+        return web.FileResponse(index_path)
 
     async def health_check(self, request: Request) -> Response:
         """Health check endpoint."""
@@ -528,3 +543,49 @@ async def create_api_server(
 
 
 __all__ = ["JarvisAPI", "create_api_server"]
+
+
+async def main():
+    """Run API server standalone."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Jarvis API Server")
+    parser.add_argument("--host", default="0.0.0.0", help="Host to bind to")
+    parser.add_argument("--port", type=int, default=8080, help="Port to bind to")
+    args = parser.parse_args()
+
+    from core.assistant import Jarvis
+    from config import Config
+
+    config = Config.load()
+    config.ensure_directories()
+
+    jarvis = Jarvis()
+    api = JarvisAPI(jarvis, args.host, args.port)
+    runner = await api.start()
+
+    # Set up signal handlers
+    shutdown_event = asyncio.Event()
+
+    def signal_handler():
+        shutdown_event.set()
+
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, signal_handler)
+        except NotImplementedError:
+            pass
+
+    try:
+        await shutdown_event.wait()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        await api.stop(runner)
+
+
+if __name__ == "__main__":
+    import signal
+
+    asyncio.run(main())

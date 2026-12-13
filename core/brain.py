@@ -185,21 +185,19 @@ class LLMRouter:
         self._local_models = local_models or ["qwen2.5:1.5b"]
 
         if primary_tailscale_ip:
-            self._primary_url = (
-                f"http://{primary_tailscale_ip}:11434/v1/chat/completions"
-            )
+            self._primary_url = f"http://{primary_tailscale_ip}:11434/api/chat"
 
         # Update config for primary device
         if device_role == "primary":
             DEFAULT_CONFIG.ollama_model = (
-                self._local_models[0] if self._local_models else "qwen2.5:1.5b"
+                self._local_models[0] if self._local_models else "qwen3.5:2b-q4_K_M"
             )
         else:
             # Secondary: prefer tiny model locally
-            DEFAULT_CONFIG.ollama_model = "qwen2.5:0.5b"
-            if "qwen2.5:0.5b" not in self._local_models:
+            DEFAULT_CONFIG.ollama_model = "qwen3.5:0.5b-q4_K_M"
+            if "qwen3.5:0.5b-q4_K_M" not in self._local_models:
                 logger.warning(
-                    "qwen2.5:0.5b not available locally, will fallback to primary API"
+                    "qwen3.5:0.5b-q4_K_M not available locally, will fallback to primary API"
                 )
 
     def get_routing_decision(self, force_primary: bool = False) -> tuple[str, str]:
@@ -211,8 +209,8 @@ class LLMRouter:
             return DEFAULT_CONFIG.ollama_url, DEFAULT_CONFIG.ollama_model
 
         # Secondary device
-        if "qwen2.5:0.5b" in self._local_models:
-            return DEFAULT_CONFIG.ollama_url, "qwen2.5:0.5b"
+        if "qwen3.5:0.5b-q4_K_M" in self._local_models:
+            return DEFAULT_CONFIG.ollama_url, "qwen3.5:0.5b-q4_K_M"
 
         # Fallback to primary
         if self._primary_url:
@@ -221,7 +219,7 @@ class LLMRouter:
         # Last resort: local with whatever model
         return DEFAULT_CONFIG.ollama_url, self._local_models[
             0
-        ] if self._local_models else "qwen2.5:1.5b"
+        ] if self._local_models else "qwen3.5:2b-q4_K_M"
 
 
 # Global router instance
@@ -321,10 +319,9 @@ async def ask_ai_async(
             payload = {
                 "model": model,
                 "messages": messages,
-                "temperature": DEFAULT_CONFIG.ollama_temperature,
-                "max_tokens": DEFAULT_CONFIG.ollama_max_tokens,
                 "stream": False,
                 "options": {
+                    "temperature": DEFAULT_CONFIG.ollama_temperature,
                     "num_ctx": DEFAULT_CONFIG.ollama_num_ctx,
                     "num_predict": DEFAULT_CONFIG.ollama_num_predict,
                     "num_gpu": DEFAULT_CONFIG.ollama_num_gpu,
@@ -339,7 +336,7 @@ async def ask_ai_async(
             ) as response:
                 response.raise_for_status()
                 data = await response.json()
-                answer = data["choices"][0]["message"]["content"].strip()
+                answer = data.get("message", {}).get("content", "").strip()
 
         if trace:
             trace.add_step("response", f"Received {len(answer)} chars", confidence=0.95)
@@ -451,10 +448,9 @@ async def ask_ai_stream(
             payload = {
                 "model": model,
                 "messages": messages,
-                "temperature": DEFAULT_CONFIG.ollama_temperature,
-                "max_tokens": DEFAULT_CONFIG.ollama_max_tokens,
                 "stream": True,
                 "options": {
+                    "temperature": DEFAULT_CONFIG.ollama_temperature,
                     "num_ctx": DEFAULT_CONFIG.ollama_num_ctx,
                     "num_predict": DEFAULT_CONFIG.ollama_num_predict,
                     "num_gpu": DEFAULT_CONFIG.ollama_num_gpu,
@@ -471,18 +467,17 @@ async def ask_ai_stream(
 
                 async for line in response.content:
                     line = line.decode("utf-8").strip()
-                    if not line or line == "data: [DONE]":
+                    if not line:
                         continue
-                    if line.startswith("data: "):
-                        line = line[6:]
                     try:
                         data = json.loads(line)
-                        if "choices" in data and data["choices"]:
-                            delta = data["choices"][0].get("delta", {})
-                            content = delta.get("content", "")
+                        if "message" in data:
+                            content = data["message"].get("content", "")
                             if content:
                                 full_answer += content
                                 yield content
+                        if data.get("done", False):
+                            break
                     except json.JSONDecodeError:
                         continue
 

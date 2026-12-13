@@ -24,7 +24,7 @@ echo ""
 PROJECT_DIR="$HOME/jarvis"
 if [ ! -d "$PROJECT_DIR" ]; then
     echo "Cloning Jarvis repository..."
-    git clone https://github.com/yourusername/jarvis.git "$PROJECT_DIR"
+    git clone https://github.com/rohitranga2302-wq/Jarvis-.git "$PROJECT_DIR"
 else
     echo "Project directory exists, updating..."
     cd "$PROJECT_DIR" && git pull

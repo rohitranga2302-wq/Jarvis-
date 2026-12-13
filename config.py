@@ -16,7 +16,7 @@ class Config:
     # Ollama settings - optimized for Snapdragon 695 (low RAM)
     ollama_host: str = "127.0.0.1"
     ollama_port: int = 11434
-    ollama_model: str = "qwen2.5:1.5b"  # Small model for 6-8GB RAM
+    ollama_model: str = "qwen3.5:2b-q4_K_M"  # Small model for 6-8GB RAM
     ollama_timeout: int = 60  # Reduced timeout
     ollama_temperature: float = 0.7
     ollama_max_tokens: int = 200  # Shorter responses = faster
@@ -79,7 +79,7 @@ class Config:
 
     @property
     def ollama_url(self) -> str:
-        return f"http://{self.ollama_host}:{self.ollama_port}/v1/chat/completions"
+        return f"http://{self.ollama_host}:{self.ollama_port}/api/chat"
 
     @classmethod
     def load(cls, config_path: Optional[str] = None) -> "Config":
